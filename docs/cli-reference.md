@@ -11,6 +11,7 @@ silsila --db silsila.db worker
 silsila match "أحمد محمد علي الحداد" "احمد محمد الحداد" --left-year 1990 --right-year 1990
 silsila encode "أحمد محمد الحداد" --year 1990 --secret "$SHARED_SECRET"
 silsila clk-match <clk-b64> <clk-b64>
+silsila gate --pairs examples/ci-gate/pairs.json --baseline examples/ci-gate/baseline.json --candidate examples/ci-gate/passing.json  # exit 0 pass / 1 violations / 3 refusal
 silsila --db silsila.db serve --port 8765   # console at /console
 ```
 API: `GET /health /stats /beneficiaries /review /ledger/verify /metrics`,

@@ -1,0 +1,140 @@
+{
+ "fixture": "examples/ci-gate (36 hand-built labelled pairs, disclosed; not field data)",
+ "results": {
+  "passing": {
+   "cli_exit": 0,
+   "passed": true,
+   "violations": [],
+   "baseline": {
+    "pairs": 36,
+    "counts": {
+     "duplicate": {
+      "n": 12,
+      "link": 9,
+      "review": 3,
+      "distinct": 0
+     },
+     "sibling": {
+      "n": 12,
+      "link": 0,
+      "review": 1,
+      "distinct": 11
+     },
+     "distinct": {
+      "n": 12,
+      "link": 0,
+      "review": 0,
+      "distinct": 12
+     }
+    },
+    "caught_duplicate_rate": 1.0,
+    "sibling_false_link_rate": 0.0,
+    "sibling_flag_rate": 0.08333333333333333,
+    "false_link_rate": 0.0,
+    "review_share": 0.1111111111111111
+   },
+   "candidate": {
+    "pairs": 36,
+    "counts": {
+     "duplicate": {
+      "n": 12,
+      "link": 9,
+      "review": 3,
+      "distinct": 0
+     },
+     "sibling": {
+      "n": 12,
+      "link": 0,
+      "review": 1,
+      "distinct": 11
+     },
+     "distinct": {
+      "n": 12,
+      "link": 0,
+      "review": 0,
+      "distinct": 12
+     }
+    },
+    "caught_duplicate_rate": 1.0,
+    "sibling_false_link_rate": 0.0,
+    "sibling_flag_rate": 0.08333333333333333,
+    "false_link_rate": 0.0,
+    "review_share": 0.1111111111111111
+   }
+  },
+  "regressed": {
+   "cli_exit": 1,
+   "passed": false,
+   "violations": [
+    "sibling_flag_rate rose 83.33pp (0.083 -> 0.917), limit 5.0pp",
+    "review_share rose 27.78pp (0.111 -> 0.389), limit 5.0pp"
+   ],
+   "baseline": {
+    "pairs": 36,
+    "counts": {
+     "duplicate": {
+      "n": 12,
+      "link": 9,
+      "review": 3,
+      "distinct": 0
+     },
+     "sibling": {
+      "n": 12,
+      "link": 0,
+      "review": 1,
+      "distinct": 11
+     },
+     "distinct": {
+      "n": 12,
+      "link": 0,
+      "review": 0,
+      "distinct": 12
+     }
+    },
+    "caught_duplicate_rate": 1.0,
+    "sibling_false_link_rate": 0.0,
+    "sibling_flag_rate": 0.08333333333333333,
+    "false_link_rate": 0.0,
+    "review_share": 0.1111111111111111
+   },
+   "candidate": {
+    "pairs": 36,
+    "counts": {
+     "duplicate": {
+      "n": 12,
+      "link": 9,
+      "review": 3,
+      "distinct": 0
+     },
+     "sibling": {
+      "n": 12,
+      "link": 0,
+      "review": 11,
+      "distinct": 1
+     },
+     "distinct": {
+      "n": 12,
+      "link": 0,
+      "review": 0,
+      "distinct": 12
+     }
+    },
+    "caught_duplicate_rate": 1.0,
+    "sibling_false_link_rate": 0.0,
+    "sibling_flag_rate": 0.9166666666666666,
+    "false_link_rate": 0.0,
+    "review_share": 0.3888888888888889
+   }
+  }
+ },
+ "refusals": {
+  "unknown_config_key": "candidate: unknown keys ['turbo']",
+  "threshold_order": "candidate: review_threshold 0.5 must be below link_threshold 0.2",
+  "missing_sibling_class": "pairs contains no sibling pairs; a sibling-safety gate cannot decide without every class",
+  "unknown_kind": "pairs[0].kind 'cousin' not in ('duplicate', 'sibling', 'distinct')",
+  "missing_file_cli": {
+   "exit": 3,
+   "message": "gate refused: [Errno 2] No such file or directory: '/home/hatch/workspace/goals/daily-github-projects-data-ml-and-ai/hidden_files/silsila-aid/examples/ci-gate/does-not-exist.json'"
+  }
+ }
+}
