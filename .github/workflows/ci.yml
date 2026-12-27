@@ -19,3 +19,22 @@ jobs:
         run: |
           silsila match "أحمد محمد علي الحداد" "احمد محمد الحداد" --left-year 1990 --right-year 1990
           silsila match "أحمد محمد علي الحداد" "خالد محمد علي الحداد"
+  sibling-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sibling-safety gate on passing config (shipped action)
+        uses: ./
+        with:
+          pairs: examples/ci-gate/pairs.json
+          baseline: examples/ci-gate/baseline.json
+          candidate: examples/ci-gate/passing.json
+      - name: Regressed config (sibling inhibition off) must fail
+        shell: bash
+        run: |
+          pip install .
+          if silsila gate --pairs examples/ci-gate/pairs.json \
+              --baseline examples/ci-gate/baseline.json \
+              --candidate examples/ci-gate/regressed.json; then
+            echo "gate unexpectedly passed regressed config" >&2; exit 1
+          fi
