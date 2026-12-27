@@ -214,7 +214,13 @@ REVIEW_THRESHOLD = 0.30
 
 
 def score_pair(a: Record, b: Record,
-               idf: dict[str, float] | None = None) -> LinkScore:
+               idf: dict[str, float] | None = None, *,
+               sibling_inhibition: bool = True,
+               link_threshold: float = LINK_THRESHOLD,
+               review_threshold: float = REVIEW_THRESHOLD) -> LinkScore:
+    # Config surface for the CI gate (0.6.0): defaults are the shipped
+    # behaviour; disabling sibling inhibition exists so a gate can measure
+    # exactly what that protection is worth, not as a recommended setting.
     chain_score, ism_sim, chain_weight = align_chains(a.chain, b.chain, idf)
     ev: dict[str, float] = {}
     # Fellegi–Sunter-style log-odds evidence.
@@ -255,7 +261,7 @@ def score_pair(a: Record, b: Record,
                 a.chain.tokens, reversed(b.chain.tokens))):
         sibling = False
         ev["chain_reversed"] = 2.0
-    if sibling:
+    if sibling and sibling_inhibition:
         ev["sibling_inhibition"] = -6.5
     if a.chain.kunya and b.chain.kunya:
         same = (cross_skeleton(a.chain.kunya[-1])
@@ -273,10 +279,10 @@ def score_pair(a: Record, b: Record,
         # Shared household phones are common: strong, never decisive alone.
         ev["phone"] = 3.0 if a.phone_hash == b.phone_hash else -0.3
     if a.household_id and b.household_id and a.household_id == b.household_id:
-        ev["same_household"] = -1.5 if sibling else 0.8
+        ev["same_household"] = -1.5 if (sibling and sibling_inhibition) else 0.8
     log_odds = sum(ev.values())
     prob = 1.0 / (1.0 + math.exp(-(_CAL_A * log_odds + _CAL_B)))
-    if sibling:
+    if sibling and sibling_inhibition:
         prob = min(prob, 0.22)
     if (tail_sim > 0.85 and ism_sim < 0.90
             and a.chain.ism != b.chain.ism and "birth_year" not in ev):
@@ -285,8 +291,8 @@ def score_pair(a: Record, b: Record,
         prob = min(prob, 0.96)
     if chain_weight < 1.2 and "birth_year" not in ev and "phone" not in ev:
         prob = min(prob, 0.90)  # short common name alone never auto-links
-    band = ("link" if prob >= LINK_THRESHOLD
-            else "review" if prob >= REVIEW_THRESHOLD else "distinct")
+    band = ("link" if prob >= link_threshold
+            else "review" if prob >= review_threshold else "distinct")
     return LinkScore(prob, band, chain_score, ism_sim, sibling, ev)
 
 

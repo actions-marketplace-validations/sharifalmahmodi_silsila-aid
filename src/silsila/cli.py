@@ -30,9 +30,53 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("encode"); s.add_argument("name")
     s.add_argument("--year", type=int); s.add_argument("--secret", required=True)
     s = sub.add_parser("clk-match"); s.add_argument("left"); s.add_argument("right")
+    s = sub.add_parser("gate")
+    s.add_argument("--pairs", required=True)
+    s.add_argument("--baseline", required=True)
+    s.add_argument("--candidate", required=True)
+    s.add_argument("--max-caught-drop-pp", type=float, default=2.0)
+    s.add_argument("--max-sibling-false-link-increase-pp", type=float, default=1.0)
+    s.add_argument("--max-sibling-flag-increase-pp", type=float, default=5.0)
+    s.add_argument("--max-false-link-increase-pp", type=float, default=1.0)
+    s.add_argument("--max-review-share-increase-pp", type=float, default=5.0)
+    s.add_argument("--format", choices=("text", "json"), default="text")
     s = sub.add_parser("serve"); s.add_argument("--port", type=int, default=8765)
     s.add_argument("--host", default="127.0.0.1")
     args = p.parse_args(argv)
+    if args.cmd == "gate":
+        from .gate import GateRefusal, compare_configs
+        try:
+            bodies = []
+            for path in (args.pairs, args.baseline, args.candidate):
+                with open(path, encoding="utf-8") as fh:
+                    bodies.append(json.load(fh))
+            report = compare_configs(
+                bodies[0], bodies[1], bodies[2],
+                max_caught_drop_pp=args.max_caught_drop_pp,
+                max_sibling_false_link_increase_pp=
+                args.max_sibling_false_link_increase_pp,
+                max_sibling_flag_increase_pp=
+                args.max_sibling_flag_increase_pp,
+                max_false_link_increase_pp=args.max_false_link_increase_pp,
+                max_review_share_increase_pp=
+                args.max_review_share_increase_pp)
+        except (OSError, json.JSONDecodeError, GateRefusal) as exc:
+            print(f"gate refused: {exc}", file=sys.stderr)
+            return 3
+        if args.format == "json":
+            print(json.dumps(report, ensure_ascii=False, indent=1))
+        else:
+            for side in ("baseline", "candidate"):
+                m = report[side]
+                print(f"{side}: caught {m['caught_duplicate_rate']:.3f} "
+                      f"sibling_false_link {m['sibling_false_link_rate']:.3f} "
+                      f"sibling_flag {m['sibling_flag_rate']:.3f} "
+                      f"false_link {m['false_link_rate']:.3f} "
+                      f"review_share {m['review_share']:.3f}")
+            for violation in report["violations"]:
+                print(f"VIOLATION: {violation}")
+            print("gate PASS" if report["passed"] else "gate FAIL")
+        return 0 if report["passed"] else 1
     store = Store(args.db)
 
     if args.cmd == "init-org":
