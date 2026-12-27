@@ -316,3 +316,38 @@ def test_invalid_distributions_refused_by_name(tmp_path):
     assert store.stats()["distributions"] == 0
     ok = store.record_distribution(bid, org, "food", 100, "YER", "2026-01")
     assert ok["overlap_warning"] == [] and store.verify_ledger()
+
+
+def _gate_pairs():
+    import json as _json
+    import pathlib as _pl
+    path = (_pl.Path(__file__).parent.parent / "examples" / "ci-gate"
+            / "pairs.json")
+    return _json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_gate_passing_config_and_sibling_regression():
+    from silsila.gate import compare_configs
+    pairs = _gate_pairs()
+    ok = compare_configs(pairs, {"sibling_inhibition": True},
+                         {"sibling_inhibition": True})
+    assert ok["passed"] and ok["baseline"]["caught_duplicate_rate"] == 1.0
+    assert ok["baseline"]["sibling_false_link_rate"] == 0.0
+    bad = compare_configs(pairs, {"sibling_inhibition": True},
+                          {"sibling_inhibition": False})
+    assert not bad["passed"]
+    assert any("sibling_flag_rate" in v for v in bad["violations"])
+    assert bad["candidate"]["sibling_flag_rate"] > 0.9
+
+
+def test_gate_refusals_by_name():
+    from silsila.gate import GateRefusal, compare_configs
+    pairs = _gate_pairs()
+    with pytest.raises(GateRefusal, match="unknown keys"):
+        compare_configs(pairs, {}, {"turbo": True})
+    with pytest.raises(GateRefusal, match="review_threshold"):
+        compare_configs(pairs, {}, {"link_threshold": 0.2,
+                                    "review_threshold": 0.5})
+    no_sib = {"pairs": [p for p in pairs["pairs"] if p["kind"] != "sibling"]}
+    with pytest.raises(GateRefusal, match="no sibling pairs"):
+        compare_configs(no_sib, {}, {})
