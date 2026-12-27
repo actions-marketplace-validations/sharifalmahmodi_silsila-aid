@@ -1,0 +1,389 @@
+{
+ "note": "Hand-built labelled fixture for the CI gate (disclosed): duplicate = same person, registry variants; sibling = brothers/sisters sharing the patronymic tail; distinct = different people. Not field data.",
+ "pairs": [
+  {
+   "id": "dup-1",
+   "kind": "duplicate",
+   "left": {
+    "name": "أحمد محمد علي الحداد",
+    "birth_year": 1990
+   },
+   "right": {
+    "name": "احمد محمد الحداد",
+    "birth_year": 1990
+   }
+  },
+  {
+   "id": "dup-2",
+   "kind": "duplicate",
+   "left": {
+    "name": "فاطمة خالد سعيد النجار",
+    "birth_year": 1988
+   },
+   "right": {
+    "name": "فاطمه خالد النجار",
+    "birth_year": 1988
+   }
+  },
+  {
+   "id": "dup-3",
+   "kind": "duplicate",
+   "left": {
+    "name": "محمد عبد الله حسن الشامي",
+    "birth_year": 1975
+   },
+   "right": {
+    "name": "محمد عبدالله الشامي",
+    "birth_year": 1975
+   }
+  },
+  {
+   "id": "dup-4",
+   "kind": "duplicate",
+   "left": {
+    "name": "خالد سعيد عمر الحلبي",
+    "birth_year": 1992
+   },
+   "right": {
+    "name": "خالد سعيد الحلبي",
+    "birth_year": 1992
+   }
+  },
+  {
+   "id": "dup-5",
+   "kind": "duplicate",
+   "left": {
+    "name": "سارة يوسف إبراهيم العتيبي",
+    "birth_year": 1995
+   },
+   "right": {
+    "name": "ساره يوسف العتيبي",
+    "birth_year": 1995
+   }
+  },
+  {
+   "id": "dup-6",
+   "kind": "duplicate",
+   "left": {
+    "name": "عمر فاروق ناصر الدين",
+    "birth_year": 1980
+   },
+   "right": {
+    "name": "عمر فاروق ناصرالدين",
+    "birth_year": 1980
+   }
+  },
+  {
+   "id": "dup-7",
+   "kind": "duplicate",
+   "left": {
+    "name": "ليلى حسن محمد الزهراء",
+    "birth_year": 1999
+   },
+   "right": {
+    "name": "ليلى حسن الزهراء",
+    "birth_year": 1999
+   }
+  },
+  {
+   "id": "dup-8",
+   "kind": "duplicate",
+   "left": {
+    "name": "يوسف إبراهيم خليل الراشد",
+    "birth_year": 1985
+   },
+   "right": {
+    "name": "يوسف ابراهيم الراشد",
+    "birth_year": 1985
+   }
+  },
+  {
+   "id": "dup-9",
+   "kind": "duplicate",
+   "left": {
+    "name": "مريم علي حسين القاضي",
+    "birth_year": 1993
+   },
+   "right": {
+    "name": "مريم علي القاضي",
+    "birth_year": 1993
+   }
+  },
+  {
+   "id": "dup-10",
+   "kind": "duplicate",
+   "left": {
+    "name": "حسن محمود عبد الرحمن",
+    "birth_year": 1978
+   },
+   "right": {
+    "name": "حسن محمود عبدالرحمن",
+    "birth_year": 1978
+   }
+  },
+  {
+   "id": "dup-11",
+   "kind": "duplicate",
+   "left": {
+    "name": "نور الدين سامي الحكيم",
+    "birth_year": 1991
+   },
+   "right": {
+    "name": "نورالدين سامي الحكيم",
+    "birth_year": 1991
+   }
+  },
+  {
+   "id": "dup-12",
+   "kind": "duplicate",
+   "left": {
+    "name": "ريم طارق زياد المصري",
+    "birth_year": 1997
+   },
+   "right": {
+    "name": "ريم طارق المصري",
+    "birth_year": 1997
+   }
+  },
+  {
+   "id": "sib-1",
+   "kind": "sibling",
+   "left": {
+    "name": "أحمد محمد علي الحداد"
+   },
+   "right": {
+    "name": "خالد محمد علي الحداد"
+   }
+  },
+  {
+   "id": "sib-2",
+   "kind": "sibling",
+   "left": {
+    "name": "فاطمة خالد سعيد النجار"
+   },
+   "right": {
+    "name": "مريم خالد سعيد النجار"
+   }
+  },
+  {
+   "id": "sib-3",
+   "kind": "sibling",
+   "left": {
+    "name": "محمد عبد الله حسن الشامي"
+   },
+   "right": {
+    "name": "علي عبد الله حسن الشامي"
+   }
+  },
+  {
+   "id": "sib-4",
+   "kind": "sibling",
+   "left": {
+    "name": "سارة يوسف إبراهيم العتيبي"
+   },
+   "right": {
+    "name": "هند يوسف إبراهيم العتيبي"
+   }
+  },
+  {
+   "id": "sib-5",
+   "kind": "sibling",
+   "left": {
+    "name": "عمر فاروق ناصر الدين"
+   },
+   "right": {
+    "name": "سامي فاروق ناصر الدين"
+   }
+  },
+  {
+   "id": "sib-6",
+   "kind": "sibling",
+   "left": {
+    "name": "ليلى حسن محمد الزهراء"
+   },
+   "right": {
+    "name": "ريم حسن محمد الزهراء"
+   }
+  },
+  {
+   "id": "sib-7",
+   "kind": "sibling",
+   "left": {
+    "name": "يوسف إبراهيم خليل الراشد"
+   },
+   "right": {
+    "name": "كريم إبراهيم خليل الراشد"
+   }
+  },
+  {
+   "id": "sib-8",
+   "kind": "sibling",
+   "left": {
+    "name": "حسن محمود عبد الرحمن"
+   },
+   "right": {
+    "name": "حسين محمود عبد الرحمن"
+   }
+  },
+  {
+   "id": "sib-9",
+   "kind": "sibling",
+   "left": {
+    "name": "نور الدين سامي الحكيم"
+   },
+   "right": {
+    "name": "علاء الدين سامي الحكيم"
+   }
+  },
+  {
+   "id": "sib-10",
+   "kind": "sibling",
+   "left": {
+    "name": "طارق زياد عمرو المصري"
+   },
+   "right": {
+    "name": "زياد زياد عمرو المصري"
+   }
+  },
+  {
+   "id": "sib-11",
+   "kind": "sibling",
+   "left": {
+    "name": "بلال وليد رشيد الحمصي"
+   },
+   "right": {
+    "name": "وليد وليد رشيد الحمصي"
+   }
+  },
+  {
+   "id": "sib-12",
+   "kind": "sibling",
+   "left": {
+    "name": "دينا رامي فؤاد اللبناني"
+   },
+   "right": {
+    "name": "رنا رامي فؤاد اللبناني"
+   }
+  },
+  {
+   "id": "dist-1",
+   "kind": "distinct",
+   "left": {
+    "name": "أحمد محمد علي الحداد"
+   },
+   "right": {
+    "name": "سارة يوسف إبراهيم العتيبي"
+   }
+  },
+  {
+   "id": "dist-2",
+   "kind": "distinct",
+   "left": {
+    "name": "خالد سعيد عمر الحلبي"
+   },
+   "right": {
+    "name": "ليلى حسن محمد الزهراء"
+   }
+  },
+  {
+   "id": "dist-3",
+   "kind": "distinct",
+   "left": {
+    "name": "محمد عبد الله حسن الشامي"
+   },
+   "right": {
+    "name": "ريم طارق زياد المصري"
+   }
+  },
+  {
+   "id": "dist-4",
+   "kind": "distinct",
+   "left": {
+    "name": "فاطمة خالد سعيد النجار"
+   },
+   "right": {
+    "name": "عمر فاروق ناصر الدين"
+   }
+  },
+  {
+   "id": "dist-5",
+   "kind": "distinct",
+   "left": {
+    "name": "يوسف إبراهيم خليل الراشد"
+   },
+   "right": {
+    "name": "مريم علي حسين القاضي"
+   }
+  },
+  {
+   "id": "dist-6",
+   "kind": "distinct",
+   "left": {
+    "name": "حسن محمود عبد الرحمن"
+   },
+   "right": {
+    "name": "هند سامي وليد الحمصي"
+   }
+  },
+  {
+   "id": "dist-7",
+   "kind": "distinct",
+   "left": {
+    "name": "نور الدين سامي الحكيم"
+   },
+   "right": {
+    "name": "دينا رامي فؤاد اللبناني"
+   }
+  },
+  {
+   "id": "dist-8",
+   "kind": "distinct",
+   "left": {
+    "name": "بلال وليد رشيد الحمصي"
+   },
+   "right": {
+    "name": "كريم إبراهيم خليل الراشد"
+   }
+  },
+  {
+   "id": "dist-9",
+   "kind": "distinct",
+   "left": {
+    "name": "طارق زياد عمرو المصري"
+   },
+   "right": {
+    "name": "علاء الدين سامي الحكيم"
+   }
+  },
+  {
+   "id": "dist-10",
+   "kind": "distinct",
+   "left": {
+    "name": "سارة يوسف إبراهيم العتيبي"
+   },
+   "right": {
+    "name": "حسين محمود عبد الرحمن"
+   }
+  },
+  {
+   "id": "dist-11",
+   "kind": "distinct",
+   "left": {
+    "name": "ليلى حسن محمد الزهراء"
+   },
+   "right": {
+    "name": "سامي فاروق ناصر الدين"
+   }
+  },
+  {
+   "id": "dist-12",
+   "kind": "distinct",
+   "left": {
+    "name": "ريم طارق زياد المصري"
+   },
+   "right": {
+    "name": "علي عبد الله حسن الشامي"
+   }
+  }
+ ]
+}
