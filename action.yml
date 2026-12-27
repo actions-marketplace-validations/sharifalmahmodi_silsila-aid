@@ -1,0 +1,53 @@
+name: Silsila sibling-safety gate
+description: Fail CI when a candidate matcher config flags or links brothers, drops caught duplicates, or floods the review queue versus a baseline config on the same labelled pairs.
+inputs:
+  pairs:
+    description: Labelled pairs JSON path (duplicate/sibling/distinct)
+    required: true
+  baseline:
+    description: Baseline matcher config JSON path
+    required: true
+  candidate:
+    description: Candidate matcher config JSON path
+    required: true
+  max-caught-drop-pp:
+    description: Allowed caught-duplicate rate drop in percentage points
+    required: false
+    default: "2"
+  max-sibling-false-link-increase-pp:
+    description: Allowed sibling false-link rate increase in percentage points
+    required: false
+    default: "1"
+  max-sibling-flag-increase-pp:
+    description: Allowed sibling flag (link+review) rate increase in percentage points
+    required: false
+    default: "5"
+  max-false-link-increase-pp:
+    description: Allowed overall false-link rate increase in percentage points
+    required: false
+    default: "1"
+  max-review-share-increase-pp:
+    description: Allowed review-queue share increase in percentage points
+    required: false
+    default: "5"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: pip install "${{ github.action_path }}"
+    - shell: bash
+      run: >-
+        silsila gate --pairs "${{ inputs.pairs }}"
+        --baseline "${{ inputs.baseline }}"
+        --candidate "${{ inputs.candidate }}"
+        --max-caught-drop-pp "${{ inputs.max-caught-drop-pp }}"
+        --max-sibling-false-link-increase-pp "${{ inputs.max-sibling-false-link-increase-pp }}"
+        --max-sibling-flag-increase-pp "${{ inputs.max-sibling-flag-increase-pp }}"
+        --max-false-link-increase-pp "${{ inputs.max-false-link-increase-pp }}"
+        --max-review-share-increase-pp "${{ inputs.max-review-share-increase-pp }}"
+branding:
+  icon: shield
+  color: green

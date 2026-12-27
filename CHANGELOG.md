@@ -1,4 +1,16 @@
 # Changelog
+## 0.6.0 — 2026-12-27
+- CI sibling-safety gate: `silsila gate --pairs --baseline --candidate`
+  scores the same labelled duplicate/sibling/distinct pairs under two
+  matcher configs and exits 1 naming violations when caught duplicates
+  drop, sibling false-link/flag rates rise, overall false-links rise, or
+  the review queue floods; refusals by name exit 3. Composite
+  `action.yml` + CI job run the shipped action on the passing fixture
+  and assert the regressed fixture (sibling inhibition off: sibling
+  flag rate 8.3% -> 91.7%, review share 11.1% -> 38.9%) fails
+  (docs/ci-gate.json, scripts/ci_gate_benchmark.py). Before 0.6.0 there
+  was no gate/action and `match` exited 0 whatever band it printed.
+  Headline linkage metrics unchanged.
 ## 0.5.0 — 2026-12-26
 - Ledger integrity: distribution appends are serialised, so concurrent
   registrars can no longer fork the hash chain (legacy measured live on

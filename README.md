@@ -102,6 +102,25 @@ refused 6/6. Rerun: `scripts/ledger_benchmark.py`; results in
 
 ![Ledger integrity benchmark](docs/screenshots/07-ledger-integrity.png)
 
+### CI sibling-safety gate (0.6.0): a config change cannot merge brothers silently
+Before 0.6.0 there was no gate and no GitHub Action, and `silsila match`
+exited 0 whatever band it printed — disabling sibling inhibition, the
+protection SILSILA exists for, passed any pipeline. `silsila gate --pairs
+--baseline --candidate` now scores the same labelled
+duplicate/sibling/distinct pairs under two matcher configs and exits 1
+naming violations when caught duplicates drop, sibling false-link/flag
+rates rise, overall false-links rise, or the review queue floods
+(refusals by name exit 3). On the shipped fixture (36 hand-built labelled
+pairs, disclosed): passing config exit 0 (caught 100%, sibling flag
+8.3%); sibling inhibition off exit 1 (sibling flag **8.3% → 91.7%**,
+review share 11.1% → 38.9% — the similar-ism cap keeps brothers in
+review rather than auto-link, so the flag rate is the honest alarm).
+Composite `action.yml` included; CI runs the shipped action and asserts
+the regressed fixture fails. Rerun: `scripts/ci_gate_benchmark.py`;
+results in [docs/ci-gate.json](docs/ci-gate.json).
+
+![CI sibling-safety gate](docs/screenshots/08-ci-gate.png)
+
 ## Why this exists
 UNHCR's Refugee Zakat Fund alone reached over 1,000,000 beneficiaries in
 2025; WFP assisted 2.939M people in Yemen while 5.8M were excluded by
