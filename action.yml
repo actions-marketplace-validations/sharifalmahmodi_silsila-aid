@@ -1,5 +1,6 @@
 name: Silsila sibling-safety gate
-description: Fail CI when a candidate matcher config flags or links brothers, drops caught duplicates, or floods the review queue versus a baseline config on the same labelled pairs.
+description: "Fail CI when a matcher config flags or links brothers, drops caught duplicates, or floods review vs a baseline."
+author: "Sharif Ahmed Mohammed Musaed AL-MAHMODI"
 inputs:
   pairs:
     description: Labelled pairs JSON path (duplicate/sibling/distinct)
