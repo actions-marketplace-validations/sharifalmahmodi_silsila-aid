@@ -217,16 +217,52 @@ class Store:
             (status,)).fetchall()
         return [dict(r) for r in rows]
 
+    # Review-decision state machine (0.7.0). Before 0.7.0 decide_review
+    # updated any row unconditionally: a human's confirmed_distinct could
+    # be flipped to confirmed_duplicate afterwards (merging two people a
+    # reviewer had separated), confirmed_duplicate flipped to
+    # confirmed_distinct left the cluster merged under a status claiming
+    # otherwise (overlap warnings kept firing), a withdrawn pair could be
+    # decided on stale evidence, a nonexistent id silently "succeeded"
+    # (or crashed with TypeError for confirmed_duplicate), and an empty
+    # actor was audit-logged. Final decisions are now final: correcting a
+    # mistaken final decision needs a deliberate reopen/unmerge path,
+    # which 0.7.0 deliberately does not fake (declared loss).
+    _FINAL_DECISIONS = ("confirmed_duplicate", "confirmed_distinct")
+    _DECIDABLE = ("pending", "needs_visit")
+
     def decide_review(self, review_id: int, decision: str, actor: str) -> None:
-        if decision not in ("confirmed_duplicate", "confirmed_distinct",
-                            "needs_visit"):
-            raise ValueError(decision)
+        if decision not in (*self._FINAL_DECISIONS, "needs_visit"):
+            raise ValueError(
+                f"decision {decision!r} not in "
+                f"{(*self._FINAL_DECISIONS, 'needs_visit')}")
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("actor must be a non-empty string")
+        # Serialise check + update: two reviewers deciding the same pair
+        # concurrently must not both pass the state check.
+        with self._lock:
+            self._decide_review_locked(review_id, decision, actor.strip())
+
+    def _decide_review_locked(self, review_id, decision, actor) -> None:
+        row = self.db.execute(
+            "SELECT left_id,right_id,status,decided_by FROM review_queue"
+            " WHERE id=?", (review_id,)).fetchone()
+        if row is None:
+            raise ValueError(f"review_id {review_id} does not exist")
+        if row["status"] in self._FINAL_DECISIONS:
+            raise ValueError(
+                f"review_id {review_id} already decided "
+                f"({row['status']} by {row['decided_by']}); final "
+                f"decisions cannot be flipped to {decision}")
+        if row["status"] not in self._DECIDABLE:
+            raise ValueError(
+                f"review_id {review_id} is {row['status']}, not decidable; "
+                f"re-run dedupe so it is re-flagged on current evidence "
+                f"before deciding")
         self.db.execute("UPDATE review_queue SET status=?,decided_by=?,"
                         "decided_at=? WHERE id=?",
                         (decision, actor, time.time(), review_id))
         if decision == "confirmed_duplicate":
-            row = self.db.execute("SELECT left_id,right_id FROM review_queue"
-                                  " WHERE id=?", (review_id,)).fetchone()
             # Transitive merge: a person confirmed across 3+ lists must end
             # in ONE cluster whichever pair is decided first; updating only
             # the pair splits the cluster and the overlap ledger misses it.
