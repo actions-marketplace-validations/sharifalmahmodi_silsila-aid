@@ -121,6 +121,31 @@ results in [docs/ci-gate.json](docs/ci-gate.json).
 
 ![CI sibling-safety gate](docs/screenshots/08-ci-gate.png)
 
+### Review-decision finality (0.7.0): a human's decision cannot be flipped
+The human review queue is the safety core — but before 0.7.0
+`decide_review` updated any row unconditionally. Measured live on 0.6.0
+(hand-built identical-name pair, review p=0.964): a reviewer's
+`confirmed_distinct` could be flipped to `confirmed_duplicate`
+afterwards, merging the two people they had separated (clusters
+None/None → 1/1); the reverse flip left the cluster merged under a
+"distinct" status, overlap warnings still firing; a withdrawn pair
+could be merged on stale evidence; a nonexistent review id silently
+"succeeded" (API 200) or crashed with `TypeError`; an empty actor was
+audit-logged. Decisions now follow a state machine — pending and
+needs_visit are decidable, confirmed decisions are final, withdrawn
+pairs must be re-flagged on current evidence first — with named
+refusals (API 400) and serialised check+update. Illegal grid refused
+**15/15** with state unchanged **15/15**; legal controls unchanged;
+10 racing reviewers → 1 accepted, 9 refused, 1 audit row. Declared
+loss: a mistaken final decision cannot be flipped via the API in
+0.7.0 (no reopen/unmerge path yet — by design, not silent overwrite),
+and repeating a final decision is a named refusal, not silent success.
+Rerun: `scripts/review_finality_benchmark.py`; results in
+[docs/review-finality.json](docs/review-finality.json). Screenshot
+below is a PIL rendering of the real benchmark output.
+
+![Review-decision finality benchmark](docs/screenshots/09-review-finality.png)
+
 ## Why this exists
 UNHCR's Refugee Zakat Fund alone reached over 1,000,000 beneficiaries in
 2025; WFP assisted 2.939M people in Yemen while 5.8M were excluded by

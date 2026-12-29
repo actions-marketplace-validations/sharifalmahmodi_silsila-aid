@@ -1,4 +1,26 @@
 # Changelog
+## 0.7.0 — 2026-12-29
+- Review-decision finality: `decide_review` now enforces a state machine
+  (pending/needs_visit decidable; confirmed_duplicate/confirmed_distinct
+  final; withdrawn not decidable), refuses nonexistent review ids and
+  empty actors by name (API: named 400 instead of 200/crash), and
+  serialises check+update so racing reviewers cannot both decide.
+  Legacy measured live on 0.6.0 (hand-built identical-name pair, review
+  p=0.964): confirmed_distinct flipped to confirmed_duplicate merged the
+  separated pair (clusters None/None -> 1/1); the reverse flip left the
+  cluster merged under a "distinct" status with overlap warnings still
+  firing; a withdrawn pair merged on stale evidence; nonexistent ids
+  silently succeeded (distinct/needs_visit) or crashed with TypeError
+  (duplicate); empty actor audit-logged. Now: illegal grid refused by
+  name 15/15 with state unchanged 15/15, legal controls unchanged,
+  10-thread race -> 1 accepted / 9 refused / 1 audit row
+  (docs/review-finality.json, scripts/review_finality_benchmark.py).
+  Declared losses: a mistaken final decision can no longer be flipped
+  through the API/store (0.7.0 adds no reopen/unmerge path — that needs
+  a deliberate design, not a silent overwrite), and repeating the same
+  final decision is now a named refusal instead of a silent success, so
+  retrying clients must treat "already decided" as done. Headline
+  linkage metrics unchanged (declared, not re-run; no scoring touched).
 ## 0.6.0 — 2026-12-27
 - CI sibling-safety gate: `silsila gate --pairs --baseline --candidate`
   scores the same labelled duplicate/sibling/distinct pairs under two
