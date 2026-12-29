@@ -60,7 +60,7 @@ go to human review.
   (>400) are skipped with other keys carrying recall.
 - API load (build VM, stdlib HTTP + SQLite): 300 POST /beneficiaries in
   0.34s (~870/s); 300 GET /stats in 0.26s (~1,170/s).
-- Tests: 19 unit/integration tests incl. HTTP end-to-end, ledger tamper
+- Tests: 35 unit/integration tests (0.7.0) incl. HTTP end-to-end, ledger tamper
   detection, sibling inhibition, CLK separation.
 
 ## Error analysis
@@ -73,3 +73,20 @@ go to human review.
   mitigations, field visits the resolution.
 - Sibling review flags (150) are workload, not harm: a reviewer confirms
   distinct once and the decision is audit-logged.
+
+## Review-decision finality (0.7.0)
+Decision-state integrity, hand-built fixture (disclosed, not field
+data): identical name + birth year on two org lists, flagged review
+p=0.964. Legacy 0.6.0 measured live: confirmed_distinct ->
+confirmed_duplicate accepted and merged (clusters None/None -> 1/1);
+confirmed_duplicate -> confirmed_distinct accepted, cluster stayed
+merged, overlap warning fired under a "distinct" status; withdrawn
+pair merged on stale evidence; nonexistent id silent success
+(distinct/needs_visit) or TypeError crash (duplicate); empty actor
+accepted. Current: illegal-transition grid refused by name 15/15,
+state unchanged after refusal 15/15, legal controls (pending/needs_visit
+paths) unchanged, overlap warnings consistent with status, 10-thread
+decision race -> 1 accepted / 9 refused / 1 audit row. Rerun:
+`scripts/review_finality_benchmark.py`; full grid in
+docs/review-finality.json. Headline linkage metrics unchanged
+(declared, not re-run; no scoring code touched).

@@ -1,0 +1,113 @@
+{
+  "fixture": "hand-built identical-name pair on two orgs, disclosed; not field data",
+  "legacy_0_6_0_measured_live": {
+    "distinct_to_duplicate": "ACCEPTED, clusters None/None -> 1/1 (merged)",
+    "duplicate_to_distinct": "ACCEPTED, status=confirmed_distinct but clusters stayed 1/1, overlap warning fired",
+    "withdrawn_to_duplicate": "ACCEPTED, merged on stale evidence",
+    "nonexistent_confirmed_distinct": "silent success (API 200)",
+    "nonexistent_needs_visit": "silent success (API 200)",
+    "nonexistent_confirmed_duplicate": "crash TypeError: 'NoneType' object is not subscriptable",
+    "empty_actor": "ACCEPTED, decided_by=''",
+    "needs_visit_to_duplicate": "accepted, merged (legal control)"
+  },
+  "illegal_grid_current": {
+    "confirmed_distinct->confirmed_duplicate": {
+      "result": "refused: review_id 1 already decided (confirmed_distinct by reviewer1); final decisions cannot be flipped to confirmed_duplicate",
+      "state_unchanged": true
+    },
+    "confirmed_distinct->confirmed_distinct": {
+      "result": "refused: review_id 1 already decided (confirmed_distinct by reviewer1); final decisions cannot be flipped to confirmed_distinct",
+      "state_unchanged": true
+    },
+    "confirmed_distinct->needs_visit": {
+      "result": "refused: review_id 1 already decided (confirmed_distinct by reviewer1); final decisions cannot be flipped to needs_visit",
+      "state_unchanged": true
+    },
+    "confirmed_duplicate->confirmed_duplicate": {
+      "result": "refused: review_id 1 already decided (confirmed_duplicate by reviewer1); final decisions cannot be flipped to confirmed_duplicate",
+      "state_unchanged": true
+    },
+    "confirmed_duplicate->confirmed_distinct": {
+      "result": "refused: review_id 1 already decided (confirmed_duplicate by reviewer1); final decisions cannot be flipped to confirmed_distinct",
+      "state_unchanged": true
+    },
+    "confirmed_duplicate->needs_visit": {
+      "result": "refused: review_id 1 already decided (confirmed_duplicate by reviewer1); final decisions cannot be flipped to needs_visit",
+      "state_unchanged": true
+    },
+    "withdrawn->confirmed_duplicate": {
+      "result": "refused: review_id 1 is withdrawn, not decidable; re-run dedupe so it is re-flagged on current evidence before deciding",
+      "state_unchanged": true
+    },
+    "withdrawn->confirmed_distinct": {
+      "result": "refused: review_id 1 is withdrawn, not decidable; re-run dedupe so it is re-flagged on current evidence before deciding",
+      "state_unchanged": true
+    },
+    "withdrawn->needs_visit": {
+      "result": "refused: review_id 1 is withdrawn, not decidable; re-run dedupe so it is re-flagged on current evidence before deciding",
+      "state_unchanged": true
+    },
+    "nonexistent->confirmed_duplicate": {
+      "result": "refused: review_id 99999 does not exist",
+      "state_unchanged": true
+    },
+    "nonexistent->confirmed_distinct": {
+      "result": "refused: review_id 99999 does not exist",
+      "state_unchanged": true
+    },
+    "nonexistent->needs_visit": {
+      "result": "refused: review_id 99999 does not exist",
+      "state_unchanged": true
+    },
+    "pending->duplicate empty actor": {
+      "result": "refused: actor must be a non-empty string",
+      "state_unchanged": true
+    },
+    "pending->duplicate whitespace actor": {
+      "result": "refused: actor must be a non-empty string",
+      "state_unchanged": true
+    },
+    "pending->unknown decision": {
+      "result": "refused: decision 'merge_them' not in ('confirmed_duplicate', 'confirmed_distinct', 'needs_visit')",
+      "state_unchanged": true
+    }
+  },
+  "legal_controls_current": {
+    "pending->duplicate merges": [
+      1,
+      1
+    ],
+    "pending->distinct clusters": [
+      null,
+      null
+    ],
+    "pending->needs_visit->needs_visit->duplicate clusters": [
+      1,
+      1
+    ],
+    "needs_visit->distinct clusters": [
+      null,
+      null
+    ]
+  },
+  "overlap_warning_after_refused_distinct_to_duplicate": [],
+  "overlap_warning_after_refused_duplicate_to_distinct": [
+    {
+      "id": 1,
+      "org_id": 1
+    }
+  ],
+  "pre_registered_bars": {
+    "illegal_grid_refused_by_name": "15/15",
+    "state_unchanged_after_refusal": "15/15",
+    "legal_controls_ok": true,
+    "overlap_consistency": true,
+    "concurrent_race": {
+      "accepted": 1,
+      "refused": 9,
+      "audit_decision_rows": 1
+    }
+  },
+  "passed": true,
+  "headline_linkage_metrics": "unchanged (declared, not re-run)"
+}
