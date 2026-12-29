@@ -351,3 +351,62 @@ def test_gate_refusals_by_name():
     no_sib = {"pairs": [p for p in pairs["pairs"] if p["kind"] != "sibling"]}
     with pytest.raises(GateRefusal, match="no sibling pairs"):
         compare_configs(no_sib, {}, {})
+
+
+def _flagged_pair(store):
+    o1, o2 = store.create_org("A"), store.create_org("B")
+    name = "محمد أحمد علي الحداد"
+    a = store.add_beneficiary(o1, "a1", name, 1990)
+    b = store.add_beneficiary(o2, "b1", name, 1990)
+    store.find_candidates()
+    return o1, o2, a, b, store.review_queue()[0]["id"]
+
+
+def test_final_review_decisions_cannot_be_flipped(tmp_path):
+    # 0.7.0: before, confirmed_distinct could be flipped to
+    # confirmed_duplicate afterwards (merging separated people) and the
+    # reverse left the cluster merged under a "distinct" status.
+    for first, second in (("confirmed_distinct", "confirmed_duplicate"),
+                          ("confirmed_duplicate", "confirmed_distinct"),
+                          ("confirmed_distinct", "confirmed_distinct"),
+                          ("confirmed_duplicate", "needs_visit")):
+        store = Store(tmp_path / f"{first}-{second}.db")
+        _, _, _, _, rid = _flagged_pair(store)
+        store.decide_review(rid, first, "reviewer1")
+        clusters = [r["cluster_id"] for r in store.beneficiaries()]
+        with pytest.raises(ValueError, match="already decided"):
+            store.decide_review(rid, second, "reviewer2")
+        row = store.review_queue(first)[0]
+        assert row["decided_by"] == "reviewer1"
+        assert [r["cluster_id"] for r in store.beneficiaries()] == clusters
+
+
+def test_decide_review_refuses_withdrawn_missing_and_empty_actor(tmp_path):
+    store = Store(tmp_path / "t.db")
+    _, _, _, _, rid = _flagged_pair(store)
+    for decision in ("confirmed_duplicate", "confirmed_distinct",
+                     "needs_visit"):
+        with pytest.raises(ValueError, match="does not exist"):
+            store.decide_review(99999, decision, "r")
+    for actor in ("", "   ", None):
+        with pytest.raises(ValueError, match="actor"):
+            store.decide_review(rid, "confirmed_duplicate", actor)
+    with pytest.raises(ValueError, match="decision"):
+        store.decide_review(rid, "merge_them", "r")
+    store.db.execute("UPDATE review_queue SET status='withdrawn'"
+                     " WHERE id=?", (rid,))
+    store.db.commit()
+    with pytest.raises(ValueError, match="withdrawn"):
+        store.decide_review(rid, "confirmed_duplicate", "r")
+    assert [r["cluster_id"] for r in store.beneficiaries()] == [None, None]
+
+
+def test_needs_visit_stays_decidable_and_overlap_stays_consistent(tmp_path):
+    store = Store(tmp_path / "t.db")
+    o1, o2, a, b, rid = _flagged_pair(store)
+    store.decide_review(rid, "needs_visit", "r1")
+    store.decide_review(rid, "needs_visit", "r2")
+    store.decide_review(rid, "confirmed_distinct", "r3")
+    store.record_distribution(a, o1, "food", 10, "YER", "2026-12")
+    second = store.record_distribution(b, o2, "food", 10, "YER", "2026-12")
+    assert second["overlap_warning"] == []
