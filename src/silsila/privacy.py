@@ -21,6 +21,15 @@ from .normalize import cross_skeleton, skeleton
 
 BITS = 1024
 HASHES = 12
+# Resource envelope (0.9.0): bits/hashes are tiny scalars with
+# unbounded cost on 0.8.0 (bits=800000 -> 100KB filter + 400k padding
+# iterations, 0.785s; hashes=5000 -> 0.717s). A CLK is a fixed-size
+# filter by design, so encode/dice/base64 inputs are capped by name
+# before any allocation or hashing.
+MAX_CLK_BITS = 16384
+MAX_CLK_HASHES = 64
+MAX_CLK_BYTES = MAX_CLK_BITS // 8
+MAX_SECRET_BYTES = 1024
 
 
 def _features(rec: Record) -> list[str]:
@@ -54,13 +63,19 @@ def encode(rec: Record, secret: bytes, bits: int = BITS,
     """
     if not isinstance(secret, (bytes, bytearray)) or not secret:
         raise ValueError("secret must be non-empty bytes")
-    if isinstance(bits, bool) or not isinstance(bits, int) \
-            or bits < 64 or bits % 8:
+    if len(secret) > MAX_SECRET_BYTES:
         raise ValueError(
-            f"bits must be an int multiple of 8, at least 64, got {bits!r}")
+            f"secret exceeds MAX_SECRET_BYTES={MAX_SECRET_BYTES} bytes")
+    if isinstance(bits, bool) or not isinstance(bits, int) \
+            or bits < 64 or bits % 8 or bits > MAX_CLK_BITS:
+        raise ValueError(
+            f"bits must be an int multiple of 8, 64..MAX_CLK_BITS="
+            f"{MAX_CLK_BITS}, got {bits!r}")
     if isinstance(hashes, bool) or not isinstance(hashes, int) \
-            or hashes < 1:
-        raise ValueError(f"hashes must be an int >= 1, got {hashes!r}")
+            or hashes < 1 or hashes > MAX_CLK_HASHES:
+        raise ValueError(
+            f"hashes must be an int in 1..MAX_CLK_HASHES="
+            f"{MAX_CLK_HASHES}, got {hashes!r}")
     arr = bytearray(bits // 8)
     for feat in _features(rec):
         for h in range(hashes):
@@ -88,6 +103,9 @@ def dice(a: bytes, b: bytes) -> float:
     if not isinstance(a, (bytes, bytearray)) \
             or not isinstance(b, (bytes, bytearray)) or not a or not b:
         raise ValueError("CLK inputs must be non-empty bytes")
+    if len(a) > MAX_CLK_BYTES or len(b) > MAX_CLK_BYTES:
+        raise ValueError(
+            f"clk exceeds MAX_CLK_BYTES={MAX_CLK_BYTES} bytes")
     if len(a) != len(b):
         raise ValueError("CLK length mismatch: agree parameters first")
     inter = sum(bin(x & y).count("1") for x, y in zip(a, b))
@@ -98,12 +116,19 @@ def dice(a: bytes, b: bytes) -> float:
 def to_b64(clk: bytes) -> str:
     if not isinstance(clk, (bytes, bytearray)) or not clk:
         raise ValueError("clk must be non-empty bytes")
+    if len(clk) > MAX_CLK_BYTES:
+        raise ValueError(
+            f"clk exceeds MAX_CLK_BYTES={MAX_CLK_BYTES} bytes")
     return base64.b64encode(clk).decode()
 
 
 def from_b64(text: str) -> bytes:
     if not isinstance(text, str) or not text.strip():
         raise ValueError("clk base64 must be a non-empty string")
+    if len(text.strip()) > 4 * ((MAX_CLK_BYTES + 2) // 3):
+        raise ValueError(
+            f"clk base64 exceeds MAX_CLK_BYTES={MAX_CLK_BYTES} bytes "
+            f"decoded")
     try:
         decoded = base64.b64decode(text.strip().encode(), validate=True)
     except Exception as exc:

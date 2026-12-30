@@ -16,8 +16,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from .linkage import Record
-from .privacy import dice, encode, from_b64, to_b64
+from .privacy import MAX_SECRET_BYTES, dice, encode, from_b64, to_b64
 from .store import Store
+
+# Resource envelope (0.9.0): on 0.8.0 the body was read unbounded
+# before auth — Content-Length: 100000000 with a 2-byte body blocked
+# the handler in read() with no response. Refuse by name before
+# reading a single byte; every endpoint body is a small JSON object.
+MAX_BODY_BYTES = 65536
 
 CONSOLE = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <title>سلسلة — وحدة مراجعة المستفيدين</title>
@@ -83,7 +89,18 @@ def make_handler(store: Store):
             return who
 
         def _body(self) -> dict:
-            n = int(self.headers.get("Content-Length") or 0)
+            raw = self.headers.get("Content-Length")
+            try:
+                n = int(raw) if raw is not None else 0
+            except ValueError:
+                raise ValueError(
+                    f"content-length {raw!r} is not an integer") from None
+            if n < 0:
+                raise ValueError("content-length must not be negative")
+            if n > MAX_BODY_BYTES:
+                raise ValueError(
+                    f"body exceeds MAX_BODY_BYTES={MAX_BODY_BYTES} "
+                    f"bytes (content-length {n})")
             return json.loads(self.rfile.read(n) or b"{}")
 
         def do_GET(self):
@@ -158,6 +175,10 @@ def make_handler(store: Store):
                         or not body["shared_secret"]:
                     raise ValueError(
                         "shared_secret must be a non-empty string")
+                if len(body["shared_secret"].encode()) > MAX_SECRET_BYTES:
+                    raise ValueError(
+                        f"shared_secret exceeds MAX_SECRET_BYTES="
+                        f"{MAX_SECRET_BYTES} bytes")
                 secret = body["shared_secret"].encode()
                 rec = Record(body["name"], body.get("birth_year"))
                 return self._send(200, {"clk": to_b64(encode(rec, secret))})

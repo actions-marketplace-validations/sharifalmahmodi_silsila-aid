@@ -21,8 +21,21 @@ import threading
 import time
 from pathlib import Path
 
-from .linkage import Record, build_idf, score_pair
+from .linkage import MAX_TEXT_FIELD_CHARS, Record, build_idf, score_pair
 from .normalize import blocking_keys, canon_birth_year
+
+# Resource envelope (0.9.0): stored text, job payloads and org-id lists
+# were unbounded on 0.8.0 (1MB external_id/district/aid_type stored, 5MB
+# job payload enqueued, 200k-item org_ids scanned linearly per row).
+# Refused by field name before writing/scanning; see
+# docs/resource-envelope.json.
+MAX_EXTERNAL_ID_CHARS = 128
+MAX_ORG_NAME_CHARS = 200
+MAX_ORG_IDS = 1000
+MAX_JOB_KIND_CHARS = 64
+MAX_JOB_PAYLOAD_BYTES = 16384
+MAX_API_KEY_CHARS = 256
+MAX_AUDIT_DETAIL_CHARS = 1024
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS orgs(id INTEGER PRIMARY KEY, name TEXT UNIQUE,
@@ -79,6 +92,10 @@ class Store:
     def create_org(self, name: str) -> int:
         if not isinstance(name, str) or not name.strip():
             raise ValueError("org name must be a non-empty string")
+        if len(name.strip()) > MAX_ORG_NAME_CHARS:
+            raise ValueError(
+                f"org name exceeds MAX_ORG_NAME_CHARS="
+                f"{MAX_ORG_NAME_CHARS} chars")
         name = name.strip()
         if self.db.execute("SELECT 1 FROM orgs WHERE name=?",
                            (name,)).fetchone():
@@ -91,6 +108,10 @@ class Store:
         self._require_org(org_id)
         if not isinstance(label, str):
             raise ValueError("label must be a string")
+        if len(label) > MAX_TEXT_FIELD_CHARS:
+            raise ValueError(
+                f"label exceeds MAX_TEXT_FIELD_CHARS="
+                f"{MAX_TEXT_FIELD_CHARS} chars")
         if role not in ("admin", "registrar", "reviewer", "readonly"):
             raise ValueError(f"unknown role {role}")
         raw = "silsila_" + secrets.token_urlsafe(32)
@@ -100,7 +121,8 @@ class Store:
         self.db.commit(); return raw
 
     def authenticate(self, raw: str | None) -> dict | None:
-        if not raw:
+        if not raw or not isinstance(raw, str) \
+                or len(raw) > MAX_API_KEY_CHARS:
             return None
         row = self.db.execute(
             "SELECT * FROM api_keys WHERE key_hash=? AND revoked=0",
@@ -108,6 +130,12 @@ class Store:
         return dict(row) if row else None
 
     def audit(self, actor: str, action: str, detail: str = "") -> None:
+        for field, value, cap in (
+                ("actor", actor, MAX_TEXT_FIELD_CHARS),
+                ("action", action, MAX_TEXT_FIELD_CHARS),
+                ("detail", detail, MAX_AUDIT_DETAIL_CHARS)):
+            if not isinstance(value, str) or len(value) > cap:
+                raise ValueError(f"{field} exceeds {cap} chars")
         self.db.execute("INSERT INTO audit(actor,action,detail,created)"
                         " VALUES(?,?,?,?)", (actor, action, detail, time.time()))
         self.db.commit()
@@ -128,6 +156,10 @@ class Store:
             raise ValueError(
                 "external_id must be a non-empty string (a blank id "
                 "would merge different people into one row)")
+        if len(external_id.strip()) > MAX_EXTERNAL_ID_CHARS:
+            raise ValueError(
+                f"external_id exceeds MAX_EXTERNAL_ID_CHARS="
+                f"{MAX_EXTERNAL_ID_CHARS} chars")
         Record(name)  # name identity contract: named refusal, see linkage
         if birth_year is not None:
             if isinstance(birth_year, str) \
@@ -149,6 +181,11 @@ class Store:
                              ("household_id", household_id)):
             if value is not None and not isinstance(value, str):
                 raise ValueError(f"{field} must be a string or None")
+            if isinstance(value, str) \
+                    and len(value.strip()) > MAX_TEXT_FIELD_CHARS:
+                raise ValueError(
+                    f"{field} exceeds MAX_TEXT_FIELD_CHARS="
+                    f"{MAX_TEXT_FIELD_CHARS} chars")
             optional[field] = value.strip() if value and value.strip() \
                 else None
         return {"org_id": org_id, "external_id": external_id.strip(),
@@ -197,13 +234,24 @@ class Store:
         Cross-organisation by default: duplication that matters is the
         same person on several lists. Same-org pairs are included too.
         """
+        if org_ids is not None:
+            if not isinstance(org_ids, (list, tuple)) \
+                    or len(org_ids) > MAX_ORG_IDS:
+                raise ValueError(
+                    f"org_ids exceeds MAX_ORG_IDS={MAX_ORG_IDS} entries")
+            if any(isinstance(o, bool) or not isinstance(o, int)
+                   for o in org_ids):
+                raise ValueError("org_ids must contain only ints")
         rows = self.beneficiaries()
         if org_ids:
-            rows = [r for r in rows if r["org_id"] in org_ids]
+            wanted = set(org_ids)  # was a linear scan per row (0.8.0)
+            rows = [r for r in rows if r["org_id"] in wanted]
         idf = build_idf([r["name"] for r in rows])
+        # Parse each record once (0.9.0): 0.8.0 re-parsed both names
+        # for every candidate pair.
+        records = [self._record(r) for r in rows]
         blocks: dict[str, list[int]] = {}
-        for idx, r in enumerate(rows):
-            rec = self._record(r)
+        for idx, rec in enumerate(records):
             for key in blocking_keys(rec.chain, rec.birth_year):
                 blocks.setdefault(key, []).append(idx)
         seen: set[tuple[int, int]] = set()
@@ -218,8 +266,7 @@ class Store:
                     if (i, j) in seen:
                         continue
                     seen.add((i, j))
-                    s = score_pair(self._record(rows[i]),
-                                   self._record(rows[j]), idf)
+                    s = score_pair(records[i], records[j], idf)
                     if s.band == "distinct":
                         continue
                     left, right = sorted((rows[i]["id"], rows[j]["id"]))
@@ -254,15 +301,14 @@ class Store:
         # corrected): rescore directly, since a corrected pair may share
         # no blocking key any more. Decided rows are never withdrawn.
         in_scope = {r["id"] for r in rows}
-        by_id = {r["id"]: r for r in rows}
+        by_id = {r["id"]: records[i] for i, r in enumerate(rows)}
         for q in self.db.execute(
                 "SELECT id,left_id,right_id FROM review_queue"
                 " WHERE status='pending'").fetchall():
             pair = (q["left_id"], q["right_id"])
             if pair in flagged or not set(pair) <= in_scope:
                 continue
-            s = score_pair(self._record(by_id[pair[0]]),
-                           self._record(by_id[pair[1]]), idf)
+            s = score_pair(by_id[pair[0]], by_id[pair[1]], idf)
             if s.band == "distinct":
                 self.db.execute(
                     "UPDATE review_queue SET status='withdrawn' WHERE id=?",
@@ -309,6 +355,10 @@ class Store:
                 f"{(*self._FINAL_DECISIONS, 'needs_visit')}")
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("actor must be a non-empty string")
+        if len(actor.strip()) > MAX_TEXT_FIELD_CHARS:
+            raise ValueError(
+                f"actor exceeds MAX_TEXT_FIELD_CHARS="
+                f"{MAX_TEXT_FIELD_CHARS} chars")
         # Serialise check + update: two reviewers deciding the same pair
         # concurrently must not both pass the state check.
         with self._lock:
@@ -377,6 +427,10 @@ class Store:
                              ("period", period)):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{field} must be a non-empty string")
+            if len(value.strip()) > MAX_TEXT_FIELD_CHARS:
+                raise ValueError(
+                    f"{field} exceeds MAX_TEXT_FIELD_CHARS="
+                    f"{MAX_TEXT_FIELD_CHARS} chars")
         if not self.db.execute("SELECT 1 FROM orgs WHERE id=?",
                                (org_id,)).fetchone():
             raise ValueError(f"org_id {org_id} does not exist")
@@ -431,9 +485,21 @@ class Store:
 
     # -- jobs (worker queue) ---------------------------------------------
     def enqueue(self, kind: str, payload: dict) -> int:
+        if not isinstance(kind, str) or not kind.strip() \
+                or len(kind) > MAX_JOB_KIND_CHARS:
+            raise ValueError(
+                f"kind must be a string of at most "
+                f"MAX_JOB_KIND_CHARS={MAX_JOB_KIND_CHARS} chars")
+        if not isinstance(payload, dict):
+            raise ValueError("payload must be a JSON object (dict)")
+        body = json.dumps(payload)
+        if len(body.encode()) > MAX_JOB_PAYLOAD_BYTES:
+            raise ValueError(
+                f"payload exceeds MAX_JOB_PAYLOAD_BYTES="
+                f"{MAX_JOB_PAYLOAD_BYTES} bytes")
         cur = self.db.execute("INSERT INTO jobs(kind,payload,created)"
                               " VALUES(?,?,?)",
-                              (kind, json.dumps(payload), time.time()))
+                              (kind, body, time.time()))
         self.db.commit(); return int(cur.lastrowid)
 
     def run_next_job(self) -> dict | None:
@@ -444,6 +510,10 @@ class Store:
         self.db.execute("UPDATE jobs SET status='running' WHERE id=?",
                         (row["id"],)); self.db.commit()
         try:
+            if len(row["payload"] or "") > MAX_JOB_PAYLOAD_BYTES:
+                raise ValueError(
+                    f"payload exceeds MAX_JOB_PAYLOAD_BYTES="
+                    f"{MAX_JOB_PAYLOAD_BYTES} bytes")
             if row["kind"] == "dedupe":
                 result = {"flags": len(self.find_candidates())}
             else:

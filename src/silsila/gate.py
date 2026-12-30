@@ -22,6 +22,10 @@ import math
 from .linkage import LINK_THRESHOLD, REVIEW_THRESHOLD, Record, score_pair
 
 KINDS = ("duplicate", "sibling", "distinct")
+# Resource envelope (0.9.0): every pair is scored under two configs;
+# an unbounded fixture turns a CI gate into an unbounded job. Refused
+# by name before scoring.
+MAX_GATE_PAIRS = 5000
 _CONFIG_KEYS = {"sibling_inhibition", "link_threshold", "review_threshold"}
 _PAIR_KEYS = {"id", "kind", "left", "right"}
 _RECORD_KEYS = {"name", "birth_year", "sex", "district"}
@@ -90,6 +94,10 @@ def parse_pairs(body, label="pairs"):
         body = body.get("pairs")
     if not isinstance(body, list) or not body:
         raise GateRefusal(f"{label} must be a non-empty list of pairs")
+    if len(body) > MAX_GATE_PAIRS:
+        raise GateRefusal(
+            f"{label} exceeds MAX_GATE_PAIRS={MAX_GATE_PAIRS} pairs "
+            f"({len(body)} given)")
     pairs, seen = [], set()
     for i, item in enumerate(body):
         where = f"{label}[{i}]"

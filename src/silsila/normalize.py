@@ -11,6 +11,15 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
+
+# Resource envelope (0.9.0): scoring is quadratic in token length and
+# chain length (measured on 0.8.0: one differing 2,000-char token
+# 5.063s, 400 tokens 15.654s), so name size is refused by name before
+# parsing/scoring at every door that builds a Record. Real patronymic
+# chains are far below both caps.
+MAX_NAME_CHARS = 256
+MAX_NAME_TOKENS = 32
 
 _DIACRITICS = re.compile(r"[\u064b-\u065f\u0670\u0640]")
 _FOLD = str.maketrans({
@@ -78,6 +87,10 @@ class NameChain:
 
 
 def parse_name(raw: str) -> NameChain:
+    if isinstance(raw, str) and len(raw) > MAX_NAME_CHARS:
+        raise ValueError(
+            f"name exceeds MAX_NAME_CHARS={MAX_NAME_CHARS} "
+            f"({len(raw)} chars)")
     folded = fold(raw)
     parts = [p for p in re.split(r"[\s\-]+", folded) if p]
     tokens: list[str] = []
@@ -214,6 +227,7 @@ def _canon_skeleton(s: str) -> str:
     return re.sub(r"(.)\1+", r"\1", s)
 
 
+@lru_cache(maxsize=8192)
 def cross_skeleton(token: str) -> str:
     """Script-independent consonant skeleton of one name token."""
     tok = fold(token).split("-")[-1]
