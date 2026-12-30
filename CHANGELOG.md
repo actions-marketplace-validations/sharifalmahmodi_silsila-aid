@@ -1,4 +1,33 @@
 # Changelog
+## 0.8.0 — 2026-12-30
+- Beneficiary-identity contract: orgs, API keys and beneficiary rows —
+  the identity everything else keys on — were the only unvalidated
+  writes. Measured live on 0.7.0: two different people imported with
+  `external_id=""` collapsed into one row (second name overwrote the
+  first; dedupe never saw the first person), `external_id=None`
+  manufactured a duplicate on every re-import, empty/title-only/
+  digit-only names and orphan-org rows/keys were stored (the orphan key
+  authenticated), duplicate org names crashed with an unnamed
+  `IntegrityError`, wrong-typed fields stored raw or crashed in sqlite,
+  empty-string optional fields wiped stored values on re-import, and two
+  nameless records CLK-encoded to the identical padding-only filter
+  (privacy dice 1.0; `hashes=0` made every CLK identical). Now
+  `add_beneficiary`/`validate_beneficiary`, `create_org`, `issue_key`,
+  `Record` and the CLK encode/dice/base64 boundary refuse by field name
+  and store nothing (API: named 400; CLI: exit 3, CSV import validates
+  every row first and names the offending line — atomic, no partial
+  import). Invalid grids refused 21/21 + 8/8 + 12/12 with 0 rows stored;
+  controls unchanged (identical pair link p=0.9954, dedupe flags 1, CLK
+  same 1.0 / different 0.5586)
+  (docs/beneficiary-identity.json,
+  scripts/beneficiary_identity_benchmark.py). Declared losses: imports
+  that relied on blank external ids or placeholder names now fail until
+  the source registry supplies real ids/names; `external_id` and org
+  names are stripped, so ids differing only by surrounding whitespace
+  are the same identity; implausible birth years are refused at the
+  store boundary instead of stored-and-ignored (Record-level unknown
+  fields still become missing). Headline linkage metrics unchanged
+  (declared, not re-run; no scoring code touched).
 ## 0.7.0 — 2026-12-29
 - Review-decision finality: `decide_review` now enforces a state machine
   (pending/needs_visit decidable; confirmed_duplicate/confirmed_distinct

@@ -146,6 +146,31 @@ below is a PIL rendering of the real benchmark output.
 
 ![Review-decision finality benchmark](docs/screenshots/09-review-finality.png)
 
+### Beneficiary identity (0.8.0): a blank id cannot merge two people
+Distributions and review decisions were validated — but the identity
+rows everything keys on were not. Measured live on 0.7.0: two different
+people imported with `external_id=""` collapsed into **one row** (the
+second name overwrote the first, dedupe never saw the first person, and
+distributions attach to the merged row — a silent identity merge with no
+human review); `external_id=None` manufactured a duplicate on every
+re-import; empty, title-only and digit-only names were stored, and two
+nameless records CLK-encoded to the identical padding-only filter
+(privacy dice **1.0** between two different people; `hashes=0` made every
+CLK identical); an API key for a nonexistent org authenticated; a
+duplicate org name crashed unnamed. Identity writes now refuse by field
+name and store nothing — store, API (named 400), CLI (exit 3; CSV import
+validates every row first, names the offending line, imports atomically)
+and the CLK boundary. Invalid grids refused **21/21 + 8/8 + 12/12**, 0
+rows stored; controls unchanged (identical pair link p=0.9954, CLK same
+1.0 / different 0.5586). Declared loss: registries must supply real
+external ids and names — blank-id imports now fail loudly instead of
+merging people quietly. Rerun:
+`scripts/beneficiary_identity_benchmark.py`; results in
+[docs/beneficiary-identity.json](docs/beneficiary-identity.json).
+Screenshot below is a PIL rendering of the real benchmark output.
+
+![Beneficiary identity benchmark](docs/screenshots/10-beneficiary-identity.png)
+
 ## Why this exists
 UNHCR's Refugee Zakat Fund alone reached over 1,000,000 beneficiaries in
 2025; WFP assisted 2.939M people in Yemen while 5.8M were excluded by
