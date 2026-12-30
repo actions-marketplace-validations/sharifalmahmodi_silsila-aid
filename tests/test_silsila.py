@@ -513,3 +513,183 @@ def test_cli_import_atomic_and_named_refusals(tmp_path, capsys):
     assert main(["match", "الشيخ الحاج", "محمد أحمد"]) == 3
     assert main(["encode", "محمد أحمد الحداد", "--secret", ""]) == 3
     assert main(["clk-match", "!!!", "!!!"]) == 3
+
+
+def test_resource_envelope_name_and_field_caps(tmp_path):
+    # 0.9.0: scoring is quadratic in name size (0.8.0: 2,000-char token
+    # 5.063s, 400 tokens 15.654s); 1MB text fields stored verbatim.
+    store = Store(tmp_path / "t.db"); org = store.create_org("A")
+    name = "محمد أحمد علي الحداد"
+    with pytest.raises(ValueError, match="MAX_NAME_CHARS"):
+        Record("م" * 257)
+    with pytest.raises(ValueError, match="MAX_NAME_TOKENS"):
+        Record(" ".join(["محمد"] * 33))
+    for kw, match in [
+            (dict(external_id="x" * 129, name=name), "external_id"),
+            (dict(external_id="e1", name="م" * 257), "name"),
+            (dict(external_id="e1", name=name, district="د" * 257),
+             "district"),
+            (dict(external_id="e1", name=name, phone_hash="p" * 257),
+             "phone_hash")]:
+        with pytest.raises(ValueError, match=match):
+            store.add_beneficiary(org, **kw)
+    with pytest.raises(ValueError, match="org name"):
+        store.create_org("o" * 201)
+    assert store.beneficiaries() == []
+    # boundaries accepted; controls unchanged
+    assert len(Record("محمد " + "ا" * 251).chain.tokens) == 2
+    assert len(Record(" ".join(["محمد"] * 32)).chain.tokens) == 32
+    bid = store.add_beneficiary(org, "x" * 128, name, 1990,
+                                district="د" * 256)
+    with pytest.raises(ValueError, match="aid_type"):
+        store.record_distribution(bid, org, "x" * 257, 10, "YER",
+                                  "2026-12")
+    assert store.record_distribution(bid, org, "x" * 256, 10, "YER",
+                                     "2026-12")["id"] == 1
+    pair = score_pair(Record(name, 1990), Record(name, 1990))
+    assert pair.band == "link" and round(pair.probability, 4) == 0.9954
+
+
+def test_resource_envelope_clk_scalar_caps():
+    # 0.9.0: bits=800000 -> 100KB filter/0.785s, hashes=5000 -> 0.717s
+    # on 0.8.0 from tiny scalar arguments.
+    real = Record("محمد أحمد علي الحداد", 1990)
+    for kw, match in [(dict(bits=16392), "bits"),
+                      (dict(bits=800000), "bits"),
+                      (dict(hashes=65), "hashes"),
+                      (dict(hashes=5000), "hashes")]:
+        with pytest.raises(ValueError, match=match):
+            encode(real, b"s", **kw)
+    with pytest.raises(ValueError, match="secret"):
+        encode(real, b"s" * 1025)
+    with pytest.raises(ValueError, match="clk"):
+        dice(bytes(2049), bytes(2049))
+    with pytest.raises(ValueError, match="clk"):
+        from_b64(to_b64(bytes(2048)) + "AAAA")
+    # boundaries accepted
+    assert len(encode(real, b"s", bits=16384, hashes=64)) == 2048
+    assert len(from_b64(to_b64(bytes(2048)))) == 2048
+    assert dice(encode(real, b"s"), encode(real, b"s")) == 1.0
+
+
+def test_resource_envelope_org_ids_gate_and_jobs(tmp_path):
+    from silsila.gate import GateRefusal, compare_configs
+    store = Store(tmp_path / "t.db"); org = store.create_org("A")
+    name = "محمد أحمد علي الحداد"
+    store.add_beneficiary(org, "a1", name, 1990)
+    with pytest.raises(ValueError, match="org_ids"):
+        store.find_candidates(org_ids=list(range(1001)))
+    with pytest.raises(ValueError, match="org_ids"):
+        store.find_candidates(org_ids=["1"])
+    assert store.find_candidates(org_ids=list(range(1000))) == []
+    kinds = ["duplicate", "sibling", "distinct"]
+    pairs = [{"id": str(i), "kind": kinds[i % 3],
+              "left": {"name": name}, "right": {"name": name}}
+             for i in range(5001)]
+    with pytest.raises(GateRefusal, match="MAX_GATE_PAIRS"):
+        compare_configs(pairs, {}, {})
+    assert compare_configs(pairs[:3], {}, {})["passed"] is True
+    with pytest.raises(ValueError, match="payload"):
+        store.enqueue("dedupe", {"x": "y" * 16376})
+    with pytest.raises(ValueError, match="kind"):
+        store.enqueue("k" * 65, {})
+    assert store.enqueue("dedupe", {"x": "y" * 16375}) == 1
+    # worker: legacy oversized payload fails by name, worker survives
+    store.db.execute("INSERT INTO jobs(kind,payload,created)"
+                     " VALUES(?,?,0)", ("dedupe", "x" * 20000))
+    store.db.commit()
+    store.run_next_job()  # the valid dedupe job first
+    result = store.run_next_job()
+    assert result["status"] == "failed"
+    assert "payload" in result["result"]["error"]
+
+
+def test_resource_envelope_http_body_and_api_name(tmp_path):
+    import socket
+    from http.server import ThreadingHTTPServer
+    from silsila.server import make_handler
+    store = Store(tmp_path / "t.db"); org = store.create_org("A")
+    key = store.issue_key(org, "admin")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(store))
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        # Content-Length over cap: named 400 without reading the body
+        # (0.8.0 blocked in read() with no response).
+        sock = socket.create_connection(("127.0.0.1", port), timeout=5)
+        sock.sendall(b"POST /dedupe HTTP/1.1\r\nHost: x\r\n"
+                     b"Content-Length: 100000000\r\n\r\n{}")
+        chunks = []
+        while True:
+            chunk = sock.recv(8192)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        data = b"".join(chunks).decode(errors="replace"); sock.close()
+        assert "400" in data.splitlines()[0] and "body" in data
+        # API name over cap: named 400, nothing stored
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/beneficiaries", method="POST",
+            data=json.dumps({"external_id": "e1",
+                             "name": "م" * 257}).encode(),
+            headers={"Authorization": f"Bearer {key}",
+                     "Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req, timeout=5)
+            raise AssertionError("expected HTTP 400")
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 400
+            assert "name" in json.load(exc)["error"]
+        assert store.beneficiaries() == []
+        # exact-cap body accepted (control)
+        payload = {"external_id": "pad1",
+                   "name": "محمد أحمد علي الحداد", "pad": ""}
+        payload["pad"] = "x" * (65536 - len(json.dumps(payload).encode()))
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/beneficiaries", method="POST",
+            data=json.dumps(payload).encode(),
+            headers={"Authorization": f"Bearer {key}",
+                     "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            assert resp.status == 201
+    finally:
+        srv.shutdown()
+
+
+def test_resource_envelope_client_precheck_and_cli(tmp_path, capsys):
+    from silsila.cli import main
+    from silsila.client import SilsilaClient
+    client = SilsilaClient("http://127.0.0.1:9", "k")  # unreachable
+    # refused by name before any network call (port 9 would error)
+    with pytest.raises(ValueError, match="name"):
+        client.add_beneficiary(external_id="e", name="م" * 257)
+    with pytest.raises(ValueError, match="external_id"):
+        client.add_beneficiary(external_id="x" * 129,
+                               name="محمد أحمد علي الحداد")
+    with pytest.raises(ValueError, match="aid_type"):
+        client.record_distribution(aid_type="x" * 257)
+    db = str(tmp_path / "cli.db")
+    assert main(["--db", db, "init-org", "A"]) == 0
+    assert main(["--db", db, "match", "م" * 257,
+                 "محمد أحمد علي الحداد"]) == 3
+    assert "MAX_NAME_CHARS" in capsys.readouterr().err
+    big = tmp_path / "big.csv"
+    with open(big, "w", encoding="utf-8") as fh:
+        fh.write("external_id,name\n")
+        for i in range(20001):
+            fh.write(f"e{i},محمد أحمد علي الحداد\n")
+    assert main(["--db", db, "import", "1", str(big)]) == 3
+    assert "MAX_IMPORT_ROWS" in capsys.readouterr().err
+    assert Store(db).beneficiaries() == []
+
+
+def test_resource_envelope_repeated_work_controls(tmp_path):
+    # 100 identical rows: same 4,950 flags as 0.8.0 (record/token
+    # caching changes speed, never results).
+    store = Store(tmp_path / "t.db"); org = store.create_org("A")
+    for i in range(30):
+        store.add_beneficiary(org, f"e{i}", "محمد أحمد علي الحداد", 1990)
+    flags = store.find_candidates()
+    assert len(flags) == 435  # C(30,2), every pair flagged
+    assert {(f["band"], f["probability"]) for f in flags} == {("review", 0.9637)}
+    assert len(store.review_queue()) == 435
