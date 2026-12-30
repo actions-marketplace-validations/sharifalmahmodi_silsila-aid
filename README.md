@@ -171,6 +171,51 @@ Screenshot below is a PIL rendering of the real benchmark output.
 
 ![Beneficiary identity benchmark](docs/screenshots/10-beneficiary-identity.png)
 
+### Resource envelope (0.9.0): a tiny argument cannot buy unbounded work
+Measured live on 0.8.0: CLK `bits=800000` (one small int) built a
+100KB filter with a 400,000-iteration padding loop (**0.785s**),
+`hashes=5000` cost **0.717s** of HMAC; scoring is quadratic in name
+size (one differing 2,000-char token **5.063s**, 400 tokens
+**15.654s**) and `Record` accepted any length at every door; an HTTP
+`Content-Length: 100000000` with a 2-byte body blocked the handler in
+`read()` with no response after 2.0s (body read unbounded, before
+auth); `find_candidates(org_ids=<200k list>)` over 2,000 rows took
+**3.801s** of linear scans, and 100 identical rows re-parsed and
+re-scored their way to 4,950 flags in **3.492s**; 1MB
+`external_id`/`district`/`aid_type` values and a 5MB job payload were
+stored verbatim. Now named caps are refused **by field name before
+allocation** at every door (SDK exception, API 400, CLI exit 3, client
+pre-check before network, worker named job failure):
+
+| Cap | Value | Cap | Value |
+|---|---:|---|---:|
+| `MAX_NAME_CHARS` / `MAX_NAME_TOKENS` | 256 / 32 | `MAX_BODY_BYTES` | 65,536 |
+| `MAX_CLK_BITS` / `MAX_CLK_HASHES` | 16,384 / 64 | `MAX_EXTERNAL_ID_CHARS` | 128 |
+| `MAX_CLK_BYTES` / `MAX_SECRET_BYTES` | 2,048 / 1,024 | `MAX_TEXT_FIELD_CHARS` | 256 |
+| `MAX_ORG_IDS` / `MAX_GATE_PAIRS` | 1,000 / 5,000 | `MAX_IMPORT_ROWS` | 20,000 |
+| `MAX_JOB_PAYLOAD_BYTES` | 16,384 | `MAX_ORG_NAME_CHARS` | 200 |
+
+Boundaries accepted and measured (256-char name, 32 tokens,
+bits=16384+hashes=64 in 0.022s, 5,000 gate pairs, 20,000-row import,
+65,536-byte body → 201); bounded token/skeleton caches and parse-once
+records cut 100-identical-row dedupe **3.492s → 0.303s** with the same
+4,950 flags; controls byte-identical (identical pair link p=0.9954,
+CLK same 1.0 / different 0.5586). Declared breaking: names/fields,
+CLK parameters, bodies, gate fixtures, imports and job payloads above
+the caps are now refused (split imports; CLKs encoded above 16,384
+bits can no longer be compared). Declared residuals: no pagination on
+GET list endpoints yet, and dedupe candidate pairs still scale with
+the operator's own registry (a pair cap below the documented
+789,184-pair blocking scale would refuse legitimate runs, so repeated
+work was cached instead). Rerun:
+`scripts/resource_envelope_benchmark.py`; results in
+[docs/resource-envelope.json](docs/resource-envelope.json).
+Headline linkage metrics unchanged (declared, not re-run; no scoring
+weights or thresholds touched). Screenshot below is a PIL rendering
+of the real benchmark output.
+
+![Resource envelope benchmark](docs/screenshots/11-resource-envelope.png)
+
 ## Why this exists
 UNHCR's Refugee Zakat Fund alone reached over 1,000,000 beneficiaries in
 2025; WFP assisted 2.939M people in Yemen while 5.8M were excluded by
