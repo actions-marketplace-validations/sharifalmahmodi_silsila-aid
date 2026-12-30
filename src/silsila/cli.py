@@ -78,21 +78,46 @@ def main(argv: list[str] | None = None) -> int:
             print("gate PASS" if report["passed"] else "gate FAIL")
         return 0 if report["passed"] else 1
     store = Store(args.db)
+    try:
+        return _run(store, args)
+    except ValueError as exc:
+        # Named refusal (identity/ledger/review contracts), exit 3 —
+        # same convention as gate refusals; never a traceback.
+        print(f"refused: {exc}", file=sys.stderr)
+        return 3
 
+
+def _run(store, args) -> int:
     if args.cmd == "init-org":
         print(json.dumps({"org_id": store.create_org(args.name)}))
     elif args.cmd == "issue-key":
         print(store.issue_key(args.org_id, args.role, args.label))
     elif args.cmd == "import":
-        n = 0
+        # Atomic import (0.8.0): validate every row first, naming the
+        # offending CSV line, so a blank external_id halfway through a
+        # file cannot silently merge people or leave a partial import.
         with open(args.csv_path, encoding="utf-8-sig") as fh:
-            for row in csv.DictReader(fh):
-                store.add_beneficiary(
-                    args.org_id, row["external_id"], row["name"],
-                    int(row["birth_year"]) if row.get("birth_year") else None,
-                    row.get("sex") or None, row.get("district") or None)
-                n += 1
-        print(json.dumps({"imported": n}))
+            reader = csv.DictReader(fh)
+            fields = set(reader.fieldnames or [])
+            if not {"external_id", "name"} <= fields:
+                raise ValueError(
+                    "csv must have external_id,name columns, got "
+                    f"{sorted(fields)}")
+            rows = list(reader)
+        parsed = []
+        for i, row in enumerate(rows, start=2):
+            try:
+                parsed.append(store.validate_beneficiary(
+                    args.org_id, row.get("external_id"), row.get("name"),
+                    row.get("birth_year") or None, row.get("sex") or None,
+                    row.get("district") or None,
+                    row.get("phone_hash") or None,
+                    row.get("household_id") or None))
+            except ValueError as exc:
+                raise ValueError(f"csv line {i}: {exc}") from exc
+        for v in parsed:
+            store.add_beneficiary(**v)
+        print(json.dumps({"imported": len(parsed)}))
     elif args.cmd == "dedupe":
         flags = store.find_candidates()
         print(json.dumps({"flags": len(flags), "top": flags[:10]},

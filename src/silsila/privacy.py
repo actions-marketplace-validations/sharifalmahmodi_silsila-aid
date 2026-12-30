@@ -44,7 +44,23 @@ def _features(rec: Record) -> list[str]:
 
 def encode(rec: Record, secret: bytes, bits: int = BITS,
            hashes: int = HASHES) -> bytes:
-    """Encode one record as a CLK bit array (bytes, length bits/8)."""
+    """Encode one record as a CLK bit array (bytes, length bits/8).
+
+    Parameter contract (0.8.0): before, hashes=0 (or a nameless record)
+    produced the identical padding-only filter for everyone — dice 1.0
+    between different people — an empty secret silently removed the
+    keying, and bits not a multiple of 8 crashed unnamed. All refused
+    by name now; Record itself refuses nameless records.
+    """
+    if not isinstance(secret, (bytes, bytearray)) or not secret:
+        raise ValueError("secret must be non-empty bytes")
+    if isinstance(bits, bool) or not isinstance(bits, int) \
+            or bits < 64 or bits % 8:
+        raise ValueError(
+            f"bits must be an int multiple of 8, at least 64, got {bits!r}")
+    if isinstance(hashes, bool) or not isinstance(hashes, int) \
+            or hashes < 1:
+        raise ValueError(f"hashes must be an int >= 1, got {hashes!r}")
     arr = bytearray(bits // 8)
     for feat in _features(rec):
         for h in range(hashes):
@@ -69,6 +85,9 @@ def encode(rec: Record, secret: bytes, bits: int = BITS,
 
 
 def dice(a: bytes, b: bytes) -> float:
+    if not isinstance(a, (bytes, bytearray)) \
+            or not isinstance(b, (bytes, bytearray)) or not a or not b:
+        raise ValueError("CLK inputs must be non-empty bytes")
     if len(a) != len(b):
         raise ValueError("CLK length mismatch: agree parameters first")
     inter = sum(bin(x & y).count("1") for x, y in zip(a, b))
@@ -77,8 +96,18 @@ def dice(a: bytes, b: bytes) -> float:
 
 
 def to_b64(clk: bytes) -> str:
+    if not isinstance(clk, (bytes, bytearray)) or not clk:
+        raise ValueError("clk must be non-empty bytes")
     return base64.b64encode(clk).decode()
 
 
 def from_b64(text: str) -> bytes:
-    return base64.b64decode(text.encode())
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("clk base64 must be a non-empty string")
+    try:
+        decoded = base64.b64decode(text.strip().encode(), validate=True)
+    except Exception as exc:
+        raise ValueError(f"clk is not valid base64: {exc}") from exc
+    if not decoded:
+        raise ValueError("clk base64 must decode to non-empty bytes")
+    return decoded

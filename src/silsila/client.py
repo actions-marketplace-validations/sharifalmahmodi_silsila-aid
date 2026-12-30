@@ -4,6 +4,10 @@ import json, urllib.request
 
 class SilsilaClient:
     def __init__(self, base_url: str, api_key: str):
+        if not isinstance(base_url, str) or not base_url.strip():
+            raise ValueError("base_url must be a non-empty string")
+        if not isinstance(api_key, str) or not api_key.strip():
+            raise ValueError("api_key must be a non-empty string")
         self.base = base_url.rstrip("/"); self.key = api_key
     def _call(self, method, path, body=None):
         req = urllib.request.Request(self.base + path, method=method,

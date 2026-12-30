@@ -138,7 +138,26 @@ class Record:
     chain: NameChain = field(init=False)
 
     def __post_init__(self) -> None:
+        # Identity contract (0.8.0): a record with no identity-bearing
+        # token (empty, title-only, punctuation/digit-only, non-string)
+        # must be refused by name, never scored or CLK-encoded — two
+        # nameless records encode to the identical padding-only CLK
+        # (dice 1.0) and a stored title-only row can never be matched
+        # or reviewed on evidence.
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("name must be a non-empty string")
         self.chain = parse_name(self.name)
+        if not any(any(ch.isalpha() for ch in tok)
+                   for tok in self.chain.tokens):
+            raise ValueError(
+                f"name {self.name!r} has no identity token "
+                f"(titles/connectors/digits only)")
+        for field in ("phone_hash", "household_id"):
+            value = getattr(self, field)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"{field} must be a string or None")
+            if isinstance(value, str) and not value.strip():
+                setattr(self, field, None)
         # Equivalent field encodings from different registries must agree;
         # unknown/implausible values become missing, never mismatch/crash.
         self.birth_year = canon_birth_year(self.birth_year)

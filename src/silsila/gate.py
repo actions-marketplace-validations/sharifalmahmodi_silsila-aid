@@ -76,7 +76,10 @@ def _record(body, label):
     for key in ("sex", "district"):
         if body.get(key) is not None and not isinstance(body[key], str):
             raise GateRefusal(f"{label}.{key} must be a string or null")
-    return Record(name, year, body.get("sex"), body.get("district"))
+    try:
+        return Record(name, year, body.get("sex"), body.get("district"))
+    except ValueError as exc:
+        raise GateRefusal(f"{label}: {exc}") from exc
 
 
 def parse_pairs(body, label="pairs"):

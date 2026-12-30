@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 
 from .linkage import Record, build_idf, score_pair
-from .normalize import blocking_keys
+from .normalize import blocking_keys, canon_birth_year
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS orgs(id INTEGER PRIMARY KEY, name TEXT UNIQUE,
@@ -61,12 +61,36 @@ class Store:
         self.db.commit()
 
     # -- orgs & keys -----------------------------------------------------
+    # Identity contract (0.8.0): orgs, keys and beneficiary rows are the
+    # identity everything else keys on, but before 0.8.0 they were the
+    # only unvalidated writes — blank external_id silently merged two
+    # different people into one row, None external_id manufactured a
+    # duplicate on every re-import, orphan-org keys authenticated, and
+    # duplicate org names crashed unnamed. Refuse by field name, store
+    # nothing (docs/beneficiary-identity.json).
+    def _require_org(self, org_id) -> int:
+        if isinstance(org_id, bool) or not isinstance(org_id, int):
+            raise ValueError(f"org_id must be an int, got {org_id!r}")
+        if not self.db.execute("SELECT 1 FROM orgs WHERE id=?",
+                               (org_id,)).fetchone():
+            raise ValueError(f"org_id {org_id} does not exist")
+        return org_id
+
     def create_org(self, name: str) -> int:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("org name must be a non-empty string")
+        name = name.strip()
+        if self.db.execute("SELECT 1 FROM orgs WHERE name=?",
+                           (name,)).fetchone():
+            raise ValueError(f"org name {name!r} already exists")
         cur = self.db.execute("INSERT INTO orgs(name,created) VALUES(?,?)",
                               (name, time.time()))
         self.db.commit(); return int(cur.lastrowid)
 
     def issue_key(self, org_id: int, role: str, label: str = "") -> str:
+        self._require_org(org_id)
+        if not isinstance(label, str):
+            raise ValueError("label must be a string")
         if role not in ("admin", "registrar", "reviewer", "readonly"):
             raise ValueError(f"unknown role {role}")
         raw = "silsila_" + secrets.token_urlsafe(32)
@@ -89,11 +113,58 @@ class Store:
         self.db.commit()
 
     # -- beneficiaries ---------------------------------------------------
+    def validate_beneficiary(self, org_id, external_id, name,
+                             birth_year=None, sex=None, district=None,
+                             phone_hash=None, household_id=None) -> dict:
+        """Validate + normalise one beneficiary identity row (0.8.0).
+
+        Returns the exact values add_beneficiary stores; raises a named
+        ValueError and stores nothing on any violation. Empty-string
+        optional fields normalise to None so re-import preserves stored
+        values instead of wiping them (COALESCE only preserves NULL).
+        """
+        org_id = self._require_org(org_id)
+        if not isinstance(external_id, str) or not external_id.strip():
+            raise ValueError(
+                "external_id must be a non-empty string (a blank id "
+                "would merge different people into one row)")
+        Record(name)  # name identity contract: named refusal, see linkage
+        if birth_year is not None:
+            if isinstance(birth_year, str) \
+                    and not birth_year.strip().lstrip("-").isdigit():
+                raise ValueError(
+                    f"birth_year must be a whole year, got {birth_year!r}")
+            if isinstance(birth_year, float) \
+                    and not birth_year.is_integer():
+                raise ValueError(
+                    f"birth_year must be a whole year, got {birth_year!r}")
+            year = canon_birth_year(birth_year)
+            if year is None:
+                raise ValueError(
+                    f"birth_year {birth_year!r} is not a plausible year")
+            birth_year = year
+        optional = {}
+        for field, value in (("sex", sex), ("district", district),
+                             ("phone_hash", phone_hash),
+                             ("household_id", household_id)):
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"{field} must be a string or None")
+            optional[field] = value.strip() if value and value.strip() \
+                else None
+        return {"org_id": org_id, "external_id": external_id.strip(),
+                "name": name.strip(), "birth_year": birth_year, **optional}
+
     def add_beneficiary(self, org_id: int, external_id: str, name: str,
                         birth_year: int | None = None, sex: str | None = None,
                         district: str | None = None,
                         phone_hash: str | None = None,
                         household_id: str | None = None) -> int:
+        v = self.validate_beneficiary(org_id, external_id, name, birth_year,
+                                      sex, district, phone_hash,
+                                      household_id)
+        org_id, external_id, name = v["org_id"], v["external_id"], v["name"]
+        birth_year, sex, district = v["birth_year"], v["sex"], v["district"]
+        phone_hash, household_id = v["phone_hash"], v["household_id"]
         cur = self.db.execute(
             "INSERT INTO beneficiaries(org_id,external_id,name,birth_year,sex,"
             "district,phone_hash,household_id,cluster_id,created)"

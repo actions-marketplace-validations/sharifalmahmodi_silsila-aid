@@ -154,6 +154,10 @@ def make_handler(store: Store):
                     body["period"], body.get("review_id")))
             if path == "/privacy/encode":
                 if not self._auth("registrar"): return
+                if not isinstance(body.get("shared_secret"), str) \
+                        or not body["shared_secret"]:
+                    raise ValueError(
+                        "shared_secret must be a non-empty string")
                 secret = body["shared_secret"].encode()
                 rec = Record(body["name"], body.get("birth_year"))
                 return self._send(200, {"clk": to_b64(encode(rec, secret))})
