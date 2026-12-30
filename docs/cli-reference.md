@@ -24,3 +24,11 @@ inserting any (a bad row is refused by line number, exit 3, nothing
 imported); blank `external_id`, nameless/title-only `name`, implausible
 `birth_year` and unknown orgs are refused by field name across CLI, API
 (named 400) and store. Optional CSV columns: `phone_hash,household_id`.
+
+Resource envelope (0.9.0): oversized inputs are refused by name with
+exit 3 before work starts — `match`/`encode` names over 256 chars or
+32 tokens, `import` over 20,000 rows (split larger registries; a CSV
+field over the csv module limit is a named refusal, not a crash),
+`gate` fixtures over 5,000 pairs, encode secrets over 1,024 bytes.
+The API caps request bodies at 65,536 bytes (named 400 before
+reading) and the SDK client mirrors the caps before any network call.

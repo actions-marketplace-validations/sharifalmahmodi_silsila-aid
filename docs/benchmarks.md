@@ -90,3 +90,29 @@ decision race -> 1 accepted / 9 refused / 1 audit row. Rerun:
 `scripts/review_finality_benchmark.py`; full grid in
 docs/review-finality.json. Headline linkage metrics unchanged
 (declared, not re-run; no scoring code touched).
+
+## Resource envelope (0.9.0)
+Hand-built fixture (disclosed, not field data), measured live on
+0.8.0 before the fix: CLK bits=800000 -> 100KB filter, 0.785s;
+hashes=5000 -> 0.717s; score_pair differing 2,000-char token 5.063s,
+400 distinct tokens 15.654s; HTTP Content-Length 100000000 with a
+2-byte body -> no response after 2.0s (blocked in read); org_ids
+200,000-item list over 2,000 rows 3.801s; dedupe of 100 identical
+rows 4,950 flags in 3.492s (legacy rerun 2.731s); external_id,
+district and aid_type of 1,000,000 chars stored; 5,000,000-char job
+payload enqueued; dice over 2MB inputs 0.993s. Candidates probed and
+rejected: build_idf (20,000 names, 0.394s) and beneficiaries()
+listing are proportional to operator-held input; a candidate-pair
+cap was rejected because unique pairs scale with the operator's
+registry and the documented blocking scale is 789,184 pairs.
+Current (pre-registered bars B1-B5, all true): scalar amplifiers and
+name/field lengths refused by name at SDK/API/CLI/client/worker
+doors with nothing stored; boundaries accepted and measured
+(256-char name, 32 tokens, bits=16384+hashes=64 0.022s, 5,000 gate
+pairs 0.63s, 20,000-row import 4.1s, 65,536-byte body 201);
+100-identical-row dedupe 0.303s, same 4,950 flags; controls
+byte-identical (identical pair link p=0.9954, CLK same 1.0 /
+different 0.5586, dedupe flags 1). Rerun:
+`scripts/resource_envelope_benchmark.py`; full grid in
+docs/resource-envelope.json. Headline linkage metrics unchanged
+(declared, not re-run; no scoring weights/thresholds touched).

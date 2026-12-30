@@ -1,0 +1,135 @@
+{
+  "fixture": "hand-built resource cases, disclosed; not field data",
+  "legacy_0_8_0_measured_live": {
+    "clk_bits_800000": "accepted, 100000-byte filter, 0.785s",
+    "clk_hashes_5000": "accepted, 0.717s HMAC for 128-byte filter",
+    "score_pair_2000_char_token": "5.063s",
+    "score_pair_400_tokens": "15.654s",
+    "http_content_length_100000000": "no response after 2.0s (blocked in read, body unbounded)",
+    "org_ids_200000_over_2000_rows": "3.801s linear scan",
+    "dedupe_100_identical_rows": "4950 flags, 3.492s",
+    "external_id_and_district_1mb": "stored verbatim (1000000 chars)",
+    "aid_type_1mb": "appended to ledger",
+    "job_payload_5mb": "enqueued",
+    "dice_2mb_inputs": "0.993s",
+    "controls": "identical pair link p=0.9954, CLK same 1.0 / different 0.5586, dedupe flags 1"
+  },
+  "caps": {
+    "MAX_NAME_CHARS": 256,
+    "MAX_NAME_TOKENS": 32,
+    "MAX_CLK_BITS": 16384,
+    "MAX_CLK_HASHES": 64,
+    "MAX_CLK_BYTES": 2048,
+    "MAX_SECRET_BYTES": 1024,
+    "MAX_BODY_BYTES": 65536,
+    "MAX_EXTERNAL_ID_CHARS": 128,
+    "MAX_TEXT_FIELD_CHARS": 256,
+    "MAX_ORG_NAME_CHARS": 200,
+    "MAX_ORG_IDS": 1000,
+    "MAX_GATE_PAIRS": 5000,
+    "MAX_IMPORT_ROWS": 20000,
+    "MAX_JOB_PAYLOAD_BYTES": 16384,
+    "MAX_JOB_KIND_CHARS": 64
+  },
+  "B1_current": {
+    "clk bits=16392": "refused: bits must be an int multiple of 8, 64..MAX_CLK_BITS=16384, got 16392",
+    "clk bits=800000": "refused: bits must be an int multiple of 8, 64..MAX_CLK_BITS=16384, got 800000",
+    "clk hashes=65": "refused: hashes must be an int in 1..MAX_CLK_HASHES=64, got 65",
+    "clk hashes=5000": "refused: hashes must be an int in 1..MAX_CLK_HASHES=64, got 5000",
+    "clk secret 1025 bytes": "refused: secret exceeds MAX_SECRET_BYTES=1024 bytes",
+    "dice 2049-byte input": "refused: clk exceeds MAX_CLK_BYTES=2048 bytes",
+    "from_b64 2049-byte clk": "refused: clk exceeds MAX_CLK_BYTES=2048 bytes",
+    "org_ids 1001": "refused: org_ids exceeds MAX_ORG_IDS=1000 entries",
+    "gate pairs 5001": "refused: pairs exceeds MAX_GATE_PAIRS=5000 pairs (5001 given)",
+    "job payload 16385 bytes": "refused: payload exceeds MAX_JOB_PAYLOAD_BYTES=16384 bytes",
+    "job kind 65 chars": "refused: kind must be a string of at most MAX_JOB_KIND_CHARS=64 chars",
+    "worker oversized payload job": {
+      "id": 1,
+      "kind": "dedupe",
+      "status": "failed",
+      "result": {
+        "error": "payload exceeds MAX_JOB_PAYLOAD_BYTES=16384 bytes"
+      }
+    },
+    "http content-length 100000000": {
+      "response_head": "HTTP/1.0 400 Bad Request",
+      "names_body": true,
+      "seconds": 0.001
+    }
+  },
+  "B2_current": {
+    "Record name 257 chars": "refused: name exceeds MAX_NAME_CHARS=256 (257 chars)",
+    "Record 33 tokens": "refused: name exceeds MAX_NAME_TOKENS=32 (33 tokens)",
+    "store name 257 chars": "refused: name exceeds MAX_NAME_CHARS=256 (257 chars)",
+    "store external_id 129 chars": "refused: external_id exceeds MAX_EXTERNAL_ID_CHARS=128 chars",
+    "store district 257 chars": "refused: district exceeds MAX_TEXT_FIELD_CHARS=256 chars",
+    "store org name 201 chars": "refused: org name exceeds MAX_ORG_NAME_CHARS=200 chars",
+    "client name 257 chars (pre-network)": "refused: name exceeds 256 chars",
+    "client external_id 129 chars": "refused: external_id exceeds 128 chars",
+    "rows stored by refusals": 0,
+    "store aid_type 257 chars": "refused: aid_type exceeds MAX_TEXT_FIELD_CHARS=256 chars",
+    "ledger rows after refusal": 0,
+    "api name 257 chars": {
+      "status": 400,
+      "body": {
+        "error": "name exceeds MAX_NAME_CHARS=256 (257 chars)"
+      }
+    }
+  },
+  "B3_boundaries": {
+    "name_256_chars": 0.0081,
+    "name_256_s": 0.058,
+    "tokens_32": 0.5125,
+    "tokens_32_s": 0.002,
+    "clk_bits16384_hashes64_bytes": 2048,
+    "clk_boundary_s": 0.022,
+    "dice_2048_bytes": 0.0,
+    "from_b64_2048_bytes": 2048,
+    "org_ids_1000_flags": 0,
+    "org_ids_1000_s": 0.0,
+    "external_id_128_and_district_256": 1,
+    "aid_type_256": 1,
+    "job_payload_16384_bytes": 1,
+    "http_body_65536_bytes": {
+      "status": 201,
+      "body": {
+        "id": 1
+      }
+    },
+    "gate_pairs_5000_passed": true,
+    "gate_5000_s": 0.63,
+    "import_20000": {
+      "exit": 0,
+      "seconds": 4.105,
+      "rows": 20000
+    },
+    "import_20001": {
+      "exit": 3,
+      "seconds": 0.047,
+      "rows": 0
+    },
+    "cli_match_name_257_exit": 3
+  },
+  "B4_repeated_work": {
+    "flags": 4950,
+    "seconds": 0.303,
+    "legacy_seconds": 3.492
+  },
+  "B5_controls": {
+    "identical_pair_band": "link",
+    "identical_pair_probability": 0.9954,
+    "sibling_band": "distinct",
+    "clk_same_dice": 1.0,
+    "clk_diff_dice": 0.5586,
+    "dedupe_flags": 1
+  },
+  "pre_registered_bars": {
+    "B1_scalar_amplifiers_refused_by_name": true,
+    "B2_name_field_refused_every_door_nothing_stored": true,
+    "B3_boundaries_accepted": true,
+    "B4_repeated_work_cut": true,
+    "B5_controls_byte_identical": true
+  },
+  "passed": true,
+  "headline_linkage_metrics": "unchanged (declared, not re-run)"
+}
