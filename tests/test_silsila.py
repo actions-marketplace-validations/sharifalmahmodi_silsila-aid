@@ -410,3 +410,106 @@ def test_needs_visit_stays_decidable_and_overlap_stays_consistent(tmp_path):
     store.record_distribution(a, o1, "food", 10, "YER", "2026-12")
     second = store.record_distribution(b, o2, "food", 10, "YER", "2026-12")
     assert second["overlap_warning"] == []
+
+
+def test_beneficiary_identity_contract_refuses_by_name(tmp_path):
+    # 0.8.0: blank external_id merged two different people into one row;
+    # None manufactured a duplicate per re-import; title-only names and
+    # orphan orgs were stored. All refused by name, nothing stored.
+    store = Store(tmp_path / "t.db"); org = store.create_org("A")
+    name = "محمد أحمد علي الحداد"
+    for kw, match in [
+            (dict(external_id="", name=name), "external_id"),
+            (dict(external_id="  ", name="فاطمة علي النجار"), "external_id"),
+            (dict(external_id=None, name=name), "external_id"),
+            (dict(external_id=7, name=name), "external_id"),
+            (dict(external_id="e1", name=""), "name"),
+            (dict(external_id="e1", name="الشيخ الحاج"), "identity token"),
+            (dict(external_id="e1", name="12345"), "identity token"),
+            (dict(external_id="e1", name=None), "name"),
+            (dict(external_id="e1", name=name, birth_year="abc"),
+             "birth_year"),
+            (dict(external_id="e1", name=name, birth_year=1700),
+             "birth_year"),
+            (dict(external_id="e1", name=name, sex=123), "sex"),
+            (dict(external_id="e1", name=name, district=["صنعاء"]),
+             "district")]:
+        with pytest.raises(ValueError, match=match):
+            store.add_beneficiary(org, **kw)
+    with pytest.raises(ValueError, match="org_id 999 does not exist"):
+        store.add_beneficiary(999, "e1", name)
+    assert store.beneficiaries() == []
+    # controls: valid add, string year canonicalises, empty-string
+    # optional fields preserve instead of wiping on re-import
+    bid = store.add_beneficiary(org, " a1 ", name, "1990", "M", "صنعاء",
+                                "phoneOLD", "hhOLD")
+    store.add_beneficiary(org, "a1", name, None, "", "", "", "")
+    row = store.beneficiaries(org)[0]
+    assert row["id"] == bid and row["external_id"] == "a1"
+    assert row["birth_year"] == 1990 and row["sex"] == "M"
+    assert row["phone_hash"] == "phoneOLD" and row["household_id"] == "hhOLD"
+
+
+def test_org_and_key_identity_contract(tmp_path):
+    store = Store(tmp_path / "t.db"); org = store.create_org("A")
+    with pytest.raises(ValueError, match="already exists"):
+        store.create_org("A")
+    for bad in ("", "  ", None, 123):
+        with pytest.raises(ValueError, match="org name"):
+            store.create_org(bad)
+    with pytest.raises(ValueError, match="org_id 999 does not exist"):
+        store.issue_key(999, "admin")       # orphan key authenticated before
+    with pytest.raises(ValueError, match="label"):
+        store.issue_key(org, "admin", 7)
+    assert store.authenticate(store.issue_key(org, "admin"))["org_id"] == org
+
+
+def test_clk_identity_contract_no_padding_only_filter():
+    # 0.8.0: two nameless records CLK-encoded identically (dice 1.0);
+    # hashes=0 made every CLK identical. Refused by name now.
+    with pytest.raises(ValueError, match="identity token"):
+        Record("الشيخ الحاج")
+    with pytest.raises(ValueError, match="name"):
+        Record("")
+    real = Record("محمد أحمد علي الحداد", 1990)
+    for kw, match in [(dict(secret=b""), "secret"),
+                      (dict(secret="s"), "secret"),
+                      (dict(secret=b"s", hashes=0), "hashes"),
+                      (dict(secret=b"s", bits=100), "bits"),
+                      (dict(secret=b"s", bits=0), "bits")]:
+        with pytest.raises(ValueError, match=match):
+            encode(real, **kw)
+    with pytest.raises(ValueError, match="non-empty"):
+        dice(b"", b"")
+    with pytest.raises(ValueError, match="base64"):
+        from_b64("!!!not-b64!!!")
+    with pytest.raises(ValueError, match="base64"):
+        from_b64("")
+    same = dice(encode(real, b"s"), encode(Record(real.name, 1990), b"s"))
+    diff = dice(encode(real, b"s"),
+                encode(Record("فاطمة علي النجار", 1985), b"s"))
+    assert same == 1.0 and diff < same
+    assert from_b64(to_b64(encode(real, b"s"))) == encode(real, b"s")
+
+
+def test_cli_import_atomic_and_named_refusals(tmp_path, capsys):
+    from silsila.cli import main
+    db = str(tmp_path / "cli.db")
+    assert main(["--db", db, "init-org", "A"]) == 0
+    assert main(["--db", db, "init-org", "A"]) == 3   # duplicate, named
+    good = tmp_path / "good.csv"
+    good.write_text("external_id,name,birth_year\n"
+                    "a1,محمد أحمد علي الحداد,1990\n"
+                    "a2,فاطمة علي النجار,1985\n", encoding="utf-8")
+    assert main(["--db", db, "import", "1", str(good)]) == 0
+    bad = tmp_path / "bad.csv"
+    bad.write_text("external_id,name,birth_year\n"
+                   "a3,خالد سعيد العلوي,1992\n"
+                   ",سارة عمر الحداد,1995\n", encoding="utf-8")
+    assert main(["--db", db, "import", "1", str(bad)]) == 3
+    assert "csv line 3" in capsys.readouterr().err
+    store = Store(db)
+    assert len(store.beneficiaries()) == 2   # atomic: a3 not imported
+    assert main(["match", "الشيخ الحاج", "محمد أحمد"]) == 3
+    assert main(["encode", "محمد أحمد الحداد", "--secret", ""]) == 3
+    assert main(["clk-match", "!!!", "!!!"]) == 3
