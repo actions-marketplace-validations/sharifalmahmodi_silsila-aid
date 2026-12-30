@@ -1,0 +1,158 @@
+{
+  "fixture": "hand-built identity cases, disclosed; not field data",
+  "legacy_0_7_0_measured_live": {
+    "B1_invalid_beneficiary_refused": "0/21 (19 stored, 2 unnamed sqlite ProgrammingError crashes)",
+    "B2_blank_external_collapse": "two distinct people, external_id='' -> 1 row, second name overwrote first",
+    "B2_none_external_reimport": "same person, external_id=None -> 2 rows",
+    "B3_org_key_refused": "0/8 (duplicate org crashed IntegrityError; orphan-org key authenticated)",
+    "B4_clk_refused": "1/12 (empty vs title-only name CLK dice 1.0; hashes=0 accepted; bits=100/0 crashed unnamed)",
+    "B5_empty_string_reimport": "wiped stored sex/district/phone_hash/household_id to ''",
+    "controls": "identical pair link p=0.9954, dedupe flags 1, CLK same 1.0 / different 0.5586"
+  },
+  "legacy_clk_empty_vs_title_dice": null,
+  "invalid_beneficiary_grid_current": {
+    "external_id blank": {
+      "result": "refused: external_id must be a non-empty string (a blank id would merge different people into one row)",
+      "rows_stored": 0
+    },
+    "external_id whitespace": {
+      "result": "refused: external_id must be a non-empty string (a blank id would merge different people into one row)",
+      "rows_stored": 0
+    },
+    "external_id None": {
+      "result": "refused: external_id must be a non-empty string (a blank id would merge different people into one row)",
+      "rows_stored": 0
+    },
+    "external_id int": {
+      "result": "refused: external_id must be a non-empty string (a blank id would merge different people into one row)",
+      "rows_stored": 0
+    },
+    "name empty": {
+      "result": "refused: name must be a non-empty string",
+      "rows_stored": 0
+    },
+    "name whitespace": {
+      "result": "refused: name must be a non-empty string",
+      "rows_stored": 0
+    },
+    "name title-only": {
+      "result": "refused: name 'الشيخ الحاج' has no identity token (titles/connectors/digits only)",
+      "rows_stored": 0
+    },
+    "name punctuation-only": {
+      "result": "refused: name '!!!' has no identity token (titles/connectors/digits only)",
+      "rows_stored": 0
+    },
+    "name digit-only": {
+      "result": "refused: name '12345' has no identity token (titles/connectors/digits only)",
+      "rows_stored": 0
+    },
+    "name None": {
+      "result": "refused: name must be a non-empty string",
+      "rows_stored": 0
+    },
+    "name int": {
+      "result": "refused: name must be a non-empty string",
+      "rows_stored": 0
+    },
+    "org_id orphan": {
+      "result": "refused: org_id 999 does not exist",
+      "rows_stored": 0
+    },
+    "org_id bool": {
+      "result": "refused: org_id must be an int, got True",
+      "rows_stored": 0
+    },
+    "org_id string": {
+      "result": "refused: org_id must be an int, got '1'",
+      "rows_stored": 0
+    },
+    "birth_year text": {
+      "result": "refused: birth_year must be a whole year, got 'abc'",
+      "rows_stored": 0
+    },
+    "birth_year implausible": {
+      "result": "refused: birth_year 1700 is not a plausible year",
+      "rows_stored": 0
+    },
+    "birth_year bool": {
+      "result": "refused: birth_year True is not a plausible year",
+      "rows_stored": 0
+    },
+    "sex int": {
+      "result": "refused: sex must be a string or None",
+      "rows_stored": 0
+    },
+    "district list": {
+      "result": "refused: district must be a string or None",
+      "rows_stored": 0
+    },
+    "phone_hash int": {
+      "result": "refused: phone_hash must be a string or None",
+      "rows_stored": 0
+    },
+    "household_id list": {
+      "result": "refused: household_id must be a string or None",
+      "rows_stored": 0
+    }
+  },
+  "org_key_grid_current": {
+    "duplicate org name": "refused: org name 'A' already exists",
+    "org name empty": "refused: org name must be a non-empty string",
+    "org name whitespace": "refused: org name must be a non-empty string",
+    "org name None": "refused: org name must be a non-empty string",
+    "org name int": "refused: org name must be a non-empty string",
+    "key for orphan org": "refused: org_id 999 does not exist",
+    "key label int": "refused: label must be a string",
+    "key org bool": "refused: org_id must be an int, got True"
+  },
+  "clk_grid_current": {
+    "encode empty name": "refused: name must be a non-empty string",
+    "encode title-only name": "refused: name 'الشيخ الحاج' has no identity token (titles/connectors/digits only)",
+    "encode empty secret": "refused: secret must be non-empty bytes",
+    "encode secret str": "refused: secret must be non-empty bytes",
+    "encode hashes=0": "refused: hashes must be an int >= 1, got 0",
+    "encode hashes bool": "refused: hashes must be an int >= 1, got True",
+    "encode bits=100": "refused: bits must be an int multiple of 8, at least 64, got 100",
+    "encode bits=0": "refused: bits must be an int multiple of 8, at least 64, got 0",
+    "dice empty": "refused: CLK inputs must be non-empty bytes",
+    "dice str input": "refused: CLK inputs must be non-empty bytes",
+    "from_b64 invalid": "refused: clk is not valid base64: Only base64 data is allowed",
+    "from_b64 empty": "refused: clk base64 must be a non-empty string"
+  },
+  "pre_registered_bars": {
+    "B1_invalid_beneficiary_refused": "21/21",
+    "B1_rows_stored_by_invalid": 0,
+    "B2_blank_external_collapse": {
+      "first": "refused: external_id must be a non-empty string (a blank id would merge different people into one row)",
+      "second": "refused: external_id must be a non-empty string (a blank id would merge different people into one row)",
+      "rows": 0,
+      "names": []
+    },
+    "B2_none_external_reimport": {
+      "first": "refused: external_id must be a non-empty string (a blank id would merge different people into one row)",
+      "second": "refused: external_id must be a non-empty string (a blank id would merge different people into one row)",
+      "rows": 0
+    },
+    "B3_org_key_refused": "8/8",
+    "B4_clk_refused": "12/12",
+    "B5_controls": {
+      "stored_row": {
+        "external_id": "a1",
+        "birth_year": 1990,
+        "sex": "M",
+        "district": "صنعاء",
+        "phone_hash": "phoneNEW",
+        "household_id": "hhNEW"
+      },
+      "dedupe_flags": 1,
+      "identical_pair_band": "link",
+      "identical_pair_probability": 0.9954,
+      "clk_same_dice": 1.0,
+      "clk_diff_dice": 0.5586,
+      "beneficiaries_total": 2
+    }
+  },
+  "passed": true,
+  "headline_linkage_metrics": "unchanged (declared, not re-run)"
+}

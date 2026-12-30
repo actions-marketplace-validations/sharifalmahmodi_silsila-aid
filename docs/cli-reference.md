@@ -18,3 +18,9 @@ API: `GET /health /stats /beneficiaries /review /ledger/verify /metrics`,
 `POST /beneficiaries /dedupe /review/{id} /distributions
 /privacy/encode /privacy/match`. Bearer API key; roles
 admin > reviewer > registrar > readonly.
+
+Identity contract (0.8.0): `import` validates every CSV row before
+inserting any (a bad row is refused by line number, exit 3, nothing
+imported); blank `external_id`, nameless/title-only `name`, implausible
+`birth_year` and unknown orgs are refused by field name across CLI, API
+(named 400) and store. Optional CSV columns: `phone_hash,household_id`.
