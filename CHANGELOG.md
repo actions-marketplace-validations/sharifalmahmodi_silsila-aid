@@ -1,4 +1,30 @@
 # Changelog
+## 0.9.0 — 2026-12-30
+- Resource envelope: tiny arguments could buy unbounded work on
+  0.8.0 (measured live: CLK bits=800000 -> 100KB filter, 0.785s;
+  hashes=5000 -> 0.717s; score_pair 2,000-char token 5.063s, 400
+  tokens 15.654s; Content-Length 100000000 blocked the handler with
+  no response after 2.0s; org_ids 200k list over 2,000 rows 3.801s;
+  100 identical rows deduped in 3.492s re-parsing/re-scoring every
+  pair; 1MB external_id/district/aid_type and 5MB job payload stored
+  verbatim). Named caps (MAX_NAME_CHARS=256, MAX_NAME_TOKENS=32,
+  MAX_CLK_BITS=16384, MAX_CLK_HASHES=64, MAX_CLK_BYTES=2048,
+  MAX_SECRET_BYTES=1024, MAX_BODY_BYTES=65536,
+  MAX_EXTERNAL_ID_CHARS=128, MAX_TEXT_FIELD_CHARS=256,
+  MAX_ORG_NAME_CHARS=200, MAX_ORG_IDS=1000, MAX_GATE_PAIRS=5000,
+  MAX_IMPORT_ROWS=20000, MAX_JOB_PAYLOAD_BYTES=16384) are refused by
+  field name before allocation at every door (SDK, API named 400, CLI
+  exit 3, client pre-check, worker named job failure); boundaries
+  accepted and measured; bounded caches + parse-once records cut
+  100-identical-row dedupe 3.492s -> 0.303s, same 4,950 flags;
+  controls byte-identical (identical pair link p=0.9954, CLK same
+  1.0 / different 0.5586) (docs/resource-envelope.json,
+  scripts/resource_envelope_benchmark.py). Declared breaking: inputs
+  above the caps are refused (split imports over 20,000 rows; CLKs
+  encoded above 16,384 bits can no longer be compared). Declared
+  residuals: GET list endpoints still unpaginated; dedupe candidate
+  pairs scale with the operator's registry (no pair cap, by design).
+  Headline linkage metrics unchanged (declared, not re-run).
 ## 0.8.0 — 2026-12-30
 - Beneficiary-identity contract: orgs, API keys and beneficiary rows —
   the identity everything else keys on — were the only unvalidated

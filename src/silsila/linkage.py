@@ -23,10 +23,17 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 
-from .normalize import (COMMON_CROSS, COMMON_TOKENS, NameChain, canon_birth_year,
+from .normalize import (COMMON_CROSS, COMMON_TOKENS, MAX_NAME_CHARS,
+                        MAX_NAME_TOKENS, NameChain, canon_birth_year,
                         canon_district, canon_sex, cross_skeleton,
                         is_arabic, parse_name, skeleton)
+
+# Resource envelope (0.9.0): free-text identity fields are stored and
+# echoed in every list/review response; 1MB values were stored verbatim
+# on 0.8.0. Refused by field name above this cap (see store.py).
+MAX_TEXT_FIELD_CHARS = 256
 
 # Letters confused in handwriting/typing (dot groups) and across dialects.
 _CONFUSABLE = [set("بتثني"), set("جحخ"), set("دذ"), set("رز"), set("سش"),
@@ -46,6 +53,9 @@ def _sub_cost(a: str, b: str) -> float:
 
 def token_distance(a: str, b: str) -> float:
     """Damerau–Levenshtein with Arabic confusable substitution costs."""
+    if len(a) > MAX_NAME_CHARS or len(b) > MAX_NAME_CHARS:
+        raise ValueError(
+            f"token exceeds MAX_NAME_CHARS={MAX_NAME_CHARS} chars")
     la, lb = len(a), len(b)
     if not la or not lb:
         return float(max(la, lb))
@@ -96,6 +106,11 @@ def _cross_distance(a: str, b: str) -> float:
 CROSS_SCRIPT_CAP = 0.89
 
 
+# Bounded cache (0.9.0): dedupe re-scores the same token pairs for
+# every candidate pair (100 identical rows: 4,950 pairs, 3.492s on
+# 0.8.0). Pure function, identical outputs; cache size is capped so
+# the cure cannot become the leak.
+@lru_cache(maxsize=8192)
 def token_similarity(a: str, b: str) -> float:
     if a == b:
         return 1.0
@@ -116,6 +131,9 @@ def token_similarity(a: str, b: str) -> float:
 
 def plain_levenshtein_similarity(a: str, b: str) -> float:
     """Unadapted baseline (unit costs, no folding) for before/after tables."""
+    if len(a) > MAX_NAME_CHARS or len(b) > MAX_NAME_CHARS:
+        raise ValueError(
+            f"token exceeds MAX_NAME_CHARS={MAX_NAME_CHARS} chars")
     la, lb = len(a), len(b)
     prev = list(range(lb + 1))
     for i in range(1, la + 1):
@@ -147,6 +165,10 @@ class Record:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("name must be a non-empty string")
         self.chain = parse_name(self.name)
+        if len(self.chain.tokens) > MAX_NAME_TOKENS:
+            raise ValueError(
+                f"name exceeds MAX_NAME_TOKENS={MAX_NAME_TOKENS} "
+                f"({len(self.chain.tokens)} tokens)")
         if not any(any(ch.isalpha() for ch in tok)
                    for tok in self.chain.tokens):
             raise ValueError(
@@ -156,6 +178,10 @@ class Record:
             value = getattr(self, field)
             if value is not None and not isinstance(value, str):
                 raise ValueError(f"{field} must be a string or None")
+            if isinstance(value, str) and len(value) > MAX_TEXT_FIELD_CHARS:
+                raise ValueError(
+                    f"{field} exceeds "
+                    f"MAX_TEXT_FIELD_CHARS={MAX_TEXT_FIELD_CHARS} chars")
             if isinstance(value, str) and not value.strip():
                 setattr(self, field, None)
         # Equivalent field encodings from different registries must agree;
@@ -191,6 +217,9 @@ def align_chains(a: NameChain, b: NameChain,
     in registries (cheap); losing the ism or nisba is not (expensive).
     """
     A, B = a.tokens, b.tokens
+    if len(A) > MAX_NAME_TOKENS or len(B) > MAX_NAME_TOKENS:
+        raise ValueError(
+            f"chain tokens exceed MAX_NAME_TOKENS={MAX_NAME_TOKENS}")
     if not A or not B:
         return 0.0, 0.0, 0.0
 

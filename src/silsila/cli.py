@@ -10,6 +10,11 @@ from .linkage import Record, score_pair
 from .privacy import dice, encode, from_b64, to_b64
 from .store import Store
 
+# Resource envelope (0.9.0): import validates every row before
+# inserting any, so an unbounded CSV is an unbounded in-memory batch.
+# Refused by name (exit 3) before validation; split larger registries.
+MAX_IMPORT_ROWS = 20000
+
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="silsila",
@@ -96,14 +101,21 @@ def _run(store, args) -> int:
         # Atomic import (0.8.0): validate every row first, naming the
         # offending CSV line, so a blank external_id halfway through a
         # file cannot silently merge people or leave a partial import.
-        with open(args.csv_path, encoding="utf-8-sig") as fh:
-            reader = csv.DictReader(fh)
-            fields = set(reader.fieldnames or [])
-            if not {"external_id", "name"} <= fields:
-                raise ValueError(
-                    "csv must have external_id,name columns, got "
-                    f"{sorted(fields)}")
-            rows = list(reader)
+        try:
+            with open(args.csv_path, encoding="utf-8-sig") as fh:
+                reader = csv.DictReader(fh)
+                fields = set(reader.fieldnames or [])
+                if not {"external_id", "name"} <= fields:
+                    raise ValueError(
+                        "csv must have external_id,name columns, got "
+                        f"{sorted(fields)}")
+                rows = list(reader)
+        except csv.Error as exc:
+            raise ValueError(f"csv refused: {exc}") from exc
+        if len(rows) > MAX_IMPORT_ROWS:
+            raise ValueError(
+                f"csv rows exceed MAX_IMPORT_ROWS={MAX_IMPORT_ROWS} "
+                f"({len(rows)} rows); split the import")
         parsed = []
         for i, row in enumerate(rows, start=2):
             try:
